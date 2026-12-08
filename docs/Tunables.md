@@ -42,7 +42,7 @@ balance; if they stay hardcoded, this file will say so.
 | `gateHeight` | 14 | Checkpoint gate height |
 | `gateThickness` | 6 | Gate depth — must exceed one frame of travel |
 
-Three of those are load-bearing rather than taste:
+The following are load-bearing rather than taste:
 
 - **`wallHeight` is measured from the road top.** Sized from the segment centre
   the barrier tops out at 2 studs, the chassis underside hovers at 3.2, and the

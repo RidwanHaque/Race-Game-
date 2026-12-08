@@ -24,9 +24,9 @@ here, and what was deliberately left out. Reviewed 8 December 2026.
 3. **Build** — `rojo build default.project.json -o build/race.rbxlx`.
 4. **Types** — `luau-lsp analyze` against a Rojo sourcemap and the pinned
    Roblox definitions. The analyzer applies strict checking itself; `.luaurc`
-   records the same mode so editors and the CLI agree. Reports the number of
-   diagnostics so a run that prints problems never reads as "passed". Vacuous
-   (and said so) while `src/` has no Luau.
+   records the same mode so editors and the CLI agree. Any diagnostic fails the
+   gate, so a run that prints a problem can never read as passed. Vacuous (and
+   said so) while `src/` has no Luau.
 
 The same script runs in CI (`.github/workflows/ci.yml`). Between them they catch
 syntax, lint, type and build breakage; they cannot catch "the car drives badly"
@@ -109,8 +109,9 @@ Two packs that both explain RemoteEvents are one pack plus noise.
 ## Refreshing the vendored skills
 
 ```bash
-./scripts/update-skills.sh   # re-clones the pinned SHAs into .agents/skills
-./scripts/check.sh           # StyLua, selene, rojo build
+./scripts/update-skills.sh   # re-clones the pinned SHAs into .agents/skills,
+                            # and regenerates docs/SKILLS.md
+./scripts/check.sh           # every static gate, listed above
 ```
 
 Both SHAs live at the top of `update-skills.sh`. Bump one, read its changelog,

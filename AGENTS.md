@@ -12,10 +12,10 @@ in this file or any other — that is how the docs drifted last time.
 
 | Path | Maps to |
 |---|---|
-| `src/shared` | `ReplicatedStorage.Shared` — Config, remotes, types |
+| `src/shared` | `ReplicatedStorage.Shared` — Config, remotes, types (all to be built) |
 | `src/server` | `ServerScriptService.Server` |
 | `src/client` | `StarterPlayer.StarterPlayerScripts.Client` |
-| `.agents/skills/` | vendored agent skills, MIT, pinned — see `docs/WORKFLOW.md` |
+| `.agents/skills/` | vendored agent skills, MIT, pinned — index in `docs/SKILLS.md` |
 | `docs/` | design, tunables, workflow |
 | `GAME.md` | phase status, decisions, ids — read it first, update it last |
 

@@ -45,7 +45,12 @@ else
 	}
 	DIAGNOSTICS=$(printf '%s\n' "$ANALYZE_OUT" | grep -cE '\([0-9]+,[0-9]+\):' || true)
 	printf '%s\n' "$ANALYZE_OUT" | grep -vE '^\[(INFO|WARN)\]' | sed '/^[[:space:]]*$/d' || true
-	TYPES="passed, $DIAGNOSTICS diagnostic(s)"
+	# Zero tolerance: a diagnostic printed above must not read as a pass.
+	if [ "$DIAGNOSTICS" -gt 0 ]; then
+		echo "FAIL: $DIAGNOSTICS type diagnostic(s)" >&2
+		exit 1
+	fi
+	TYPES="passed"
 fi
 
 echo "== static gates passed: format, lint, build | types: $TYPES =="

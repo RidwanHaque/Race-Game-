@@ -16,7 +16,8 @@ that says what exists and what is next.
 | [`GAME.md`](GAME.md) | Phase status, decisions, place and universe ids |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | The toolchain and skill stack, with sources and verdicts |
 | [`docs/GAME-DESIGN.md`](docs/GAME-DESIGN.md) | The game: loop, roles, powerups, milestones |
-| [`docs/Tunables.md`](docs/Tunables.md) | Balance numbers and why they are what they are |
+| [`docs/Tunables.md`](docs/Tunables.md) | Tuning spec for the first slice — not code yet |
+| [`docs/SKILLS.md`](docs/SKILLS.md) | One line per vendored skill, generated from the packs |
 
 ## Commands
 

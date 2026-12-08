@@ -54,6 +54,14 @@ Nothing gets built past a phase until the phase before it is signed off.
   scale, parts never change), so the avatar cannot be shrunk; the seat sits at
   `DriverSeatY = -0.75`, below the cushion, so in first person the eye clears the
   bodywork and the windscreen rail is in frame.
+- **A long physics step is clamped.** The console caught steps of 546, 464, 535
+  ms right after a script push, decaying back to 55 ms. Integrating one of those
+  moves the car dozens of studs in a single frame — that was the "judder". The
+  car now integrates at most `MAX_STEP_SECONDS` (50 ms) per step; a hitch makes
+  the car lose a little ground instead of teleporting. `ReplicatedStorage.FrameDt`
+  carries the worst recent step and R publishes `NetRTTSeconds`.
+- **The chase camera frames the car by its own size** (0.85 of its length behind,
+  0.45 above) rather than fixed studs, so it cannot drift from the imported mesh.
 - **Drift is a velocity vector, not a scripted slide.** The car keeps a horizontal
   velocity that is *not* forced onto its nose: steering turns the heading, grip
   pulls the sideways part of the velocity back in line at `GripRate` (1/s), and

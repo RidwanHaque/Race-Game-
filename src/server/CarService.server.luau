@@ -23,6 +23,8 @@ local CAR = Config.Car
 
 local CAR_NAME = "HexTechCar"
 local PHASE_ATTR = "RacePhase"
+-- Longest step the car integrates; anything longer is a hitch, not time to drive.
+local MAX_STEP_SECONDS = 1 / 20
 local SPEED_ATTR = "CarSpeed"
 
 type Input = { throttle: number, steer: number, handbrake: boolean, at: number }
@@ -237,6 +239,12 @@ local function step(delta: number)
 	end
 	local body = chassis.body
 
+	-- A hitch (asset load, a fresh script, a big network burst) hands this step a
+	-- delta of hundreds of milliseconds. Integrating that moves the car dozens of
+	-- studs in one frame and reads as a violent judder, so a long step is clamped
+	-- and the car simply takes the next steps to catch up.
+	local stepSeconds = math.min(delta, MAX_STEP_SECONDS)
+
 	rayParams.FilterDescendantsInstances = { chassis.model }
 	local ground = Workspace:Raycast(body.Position, Vector3.new(0, -40, 0), rayParams)
 	local rideHeight = if ground then ground.Position.Y + CAR.HoverHeight else body.Position.Y
@@ -265,7 +273,7 @@ local function step(delta: number)
 	if handbrake then
 		turn *= CAR.HandbrakeSteerBoost
 	end
-	chassis.heading += steer * CAR.TurnRate * turn * delta
+	chassis.heading += steer * CAR.TurnRate * turn * stepSeconds
 
 	local forward = forwardFrom(chassis.heading)
 	local forwardSpeed = chassis.velocity:Dot(forward)
@@ -275,24 +283,24 @@ local function step(delta: number)
 	-- "no acceleration" meant: the car used to jump straight to top speed.
 	local targetSpeed = throttle * (if throttle >= 0 then CAR.MaxSpeed else CAR.ReverseSpeed)
 	if targetSpeed == 0 then
-		forwardSpeed = approach(forwardSpeed, 0, CAR.CoastDeceleration * delta)
+		forwardSpeed = approach(forwardSpeed, 0, CAR.CoastDeceleration * stepSeconds)
 	elseif forwardSpeed * targetSpeed < 0 then
 		-- Asked for the other direction while still rolling: brake, then pull away.
-		forwardSpeed = approach(forwardSpeed, 0, CAR.BrakeDeceleration * delta)
+		forwardSpeed = approach(forwardSpeed, 0, CAR.BrakeDeceleration * stepSeconds)
 	else
 		local rate = if math.abs(targetSpeed) > math.abs(forwardSpeed)
 			then CAR.Acceleration
 			else CAR.CoastDeceleration
-		forwardSpeed = approach(forwardSpeed, targetSpeed, rate * delta)
+		forwardSpeed = approach(forwardSpeed, targetSpeed, rate * stepSeconds)
 	end
 
 	-- Grip pulls the sideways part of the travel back onto the nose. Weaker grip
 	-- (handbrake) means the car keeps sliding where it was already pointed.
 	local grip = if handbrake then CAR.HandbrakeGripRate else CAR.GripRate
-	lateral *= math.exp(-grip * delta)
+	lateral *= math.exp(-grip * stepSeconds)
 
 	chassis.velocity = forward * forwardSpeed + lateral
-	local moved = body.Position + chassis.velocity * delta
+	local moved = body.Position + chassis.velocity * stepSeconds
 
 	-- lookAt aims the part's -Z at the target, which is where the nose is.
 	body.CFrame = CFrame.lookAt(

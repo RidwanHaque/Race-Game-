@@ -17,9 +17,11 @@ local CAR_NAME = "HexTechCar"
 
 -- Studs and response rates (1/seconds). Higher response = less lag.
 -- Fixed distance: the camera does not pull back with speed. A camera that
--- retreats as the car accelerates reads as "too far away" at top speed.
-local CHASE_DISTANCE = 17
-local CHASE_HEIGHT = 6.8
+-- retreats as the car accelerates reads as "too far away" at top speed. The
+-- offsets are a fraction of the car's own length, so the framing does not depend
+-- on how large the imported mesh happens to be.
+local CHASE_DISTANCE = 0.85
+local CHASE_HEIGHT = 0.45
 local LOOK_AHEAD = 13
 local LOOK_HEIGHT = 2.6
 -- The smoothing alone would trail a 75 stud/s car by roughly speed/response
@@ -154,7 +156,10 @@ local function update(delta: number)
 		response = FIRST_PERSON_RESPONSE
 		targetFov = FIRST_PERSON_FOV
 	else
-		targetPosition = bodyCFrame:PointToWorldSpace(Vector3.new(0, CHASE_HEIGHT, CHASE_DISTANCE))
+		local length = body.Size.Z
+		targetPosition = bodyCFrame:PointToWorldSpace(
+			Vector3.new(0, length * CHASE_HEIGHT, length * CHASE_DISTANCE)
+		)
 		targetLook = bodyCFrame:PointToWorldSpace(
 			Vector3.new(0, LOOK_HEIGHT, -LOOK_AHEAD * (0.6 + pace * 0.6))
 		)

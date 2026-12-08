@@ -4,10 +4,11 @@ Team racing with a gunner: two players per car, one drives, one shoots, three
 laps, weapons on the track. This repo is the source of truth. Studio is where
 the place is built and tested, not where the code lives.
 
-**Current state:** workflow and scaffolding only. No game content is being
-built yet. The earlier Slice A prototype is still in git history (`52505ff`)
-and will be replaced, not extended. The Studio place is **not linked** to the
-experience yet — save it into the experience before publishing anything.
+**Current state:** workflow and scaffolding only. `src/` is empty on purpose:
+the earlier prototype was deleted from the tree and is recoverable at `52505ff`.
+Nothing gets built until the workflow and the first slice are agreed. The Studio
+place is **not linked** to the experience yet — save it into the experience
+before publishing anything.
 
 ## Where things are
 

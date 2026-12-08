@@ -5,9 +5,10 @@ Three laps, weapons on the track.
 
 ## Status
 
-**Workflow phase.** The toolchain, skills and rules are set up and checked; no
-game content has been built yet. The earlier prototype is still in git history
-at `52505ff` and will be replaced rather than extended.
+**Workflow phase.** The toolchain, skills and rules are set up and checked.
+`src/` is deliberately empty: the earlier prototype was deleted from the tree
+and is recoverable at `52505ff`. Nothing gets built until the first slice is
+agreed.
 
 The Studio place is **not linked** to the experience yet. Save it into the
 experience, then record the ids in `GAME.md`.

@@ -1,17 +1,117 @@
 --[[
-	Server bootstrap.
+	Slice A boot.
 
-	Kept deliberately thin: it boots, reads config, and hands off to systems
-	that live in their own ModuleScripts under this folder.
+	One car, one ring, ordered checkpoints, lap counting. No weapons yet — the
+	point of this slice is that the driving feels good enough to build on.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
-print(string.format(
-	"[Racing] server booted — %d laps, %d teams of %d",
-	Config.Race.laps,
-	Config.Teams.maxTeams,
-	Config.Teams.teamSize
-))
+local CarFactory = require(script.Parent:WaitForChild("CarFactory"))
+local CarController = require(script.Parent:WaitForChild("CarController"))
+local TrackBuilder = require(script.Parent:WaitForChild("TrackBuilder"))
+local CheckpointService = require(script.Parent:WaitForChild("CheckpointService"))
+
+-- The template baseplate would sit under the circuit and catch the hover raycast.
+local baseplate = workspace:FindFirstChild("Baseplate")
+if baseplate then
+	baseplate:Destroy()
+end
+
+local track = TrackBuilder.build()
+
+local car = CarFactory.create(
+	"Car_01",
+	track.startCFrame,
+	Color3.fromRGB(36, 92, 200),
+	Color3.fromRGB(90, 220, 255)
+)
+
+local controller = CarController.new(car)
+controller:start()
+
+local raceEvent = Instance.new("RemoteEvent")
+raceEvent.Name = "RaceState"
+raceEvent.Parent = ReplicatedStorage
+
+local state = {
+	laps = 0,
+	totalLaps = Config.Race.laps,
+	checkpoint = 2,
+	speed = 0,
+}
+
+local checkpoints = CheckpointService.new(track.checkpoints, car.model, {
+	onLap = function(laps)
+		state.laps = laps
+		car.model:SetAttribute("Laps", laps)
+	end,
+	onProgress = function(_, nextIndex)
+		state.checkpoint = nextIndex
+		car.model:SetAttribute("NextCheckpoint", nextIndex)
+	end,
+})
+
+-- Published so the HUD, tests and any future spectator view read one source.
+car.model:SetAttribute("Laps", 0)
+car.model:SetAttribute("NextCheckpoint", 2)
+car.model:SetAttribute("TotalLaps", Config.Race.laps)
+
+--[[
+	Puts a player in the driver seat. The gunner seat stays empty in Slice A;
+	role assignment arrives with teams in Slice C.
+]]
+local function seatPlayer(player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if car.driverSeat.Occupant then
+		return
+	end
+	car.driverSeat:Sit(humanoid)
+end
+
+local function onCharacterAdded(player)
+	task.wait(0.25)
+	seatPlayer(player)
+end
+
+local function onPlayerAdded(player)
+	if player.Character then
+		onCharacterAdded(player)
+	end
+	player.CharacterAdded:Connect(function()
+		onCharacterAdded(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+-- Broadcast at 10 Hz: enough for a smooth HUD, cheap enough not to matter.
+local accumulator = 0
+RunService.Heartbeat:Connect(function(dt)
+	accumulator += dt
+	if accumulator < 0.1 then
+		return
+	end
+	accumulator = 0
+
+	local look = car.chassis.CFrame.LookVector
+	state.speed = car.chassis.AssemblyLinearVelocity:Dot(look)
+	car.model:SetAttribute("Speed", math.floor(math.abs(state.speed)))
+	raceEvent:FireAllClients(state)
+end)
+
+controller.stopped = checkpoints.destroy

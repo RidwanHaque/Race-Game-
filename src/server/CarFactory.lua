@@ -10,9 +10,6 @@
 	in Slice C, once there is someone to hand it to.
 ]]
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Config = require(ReplicatedStorage.Shared.Config)
-
 local CarFactory = {}
 
 local CHASSIS_SIZE = Vector3.new(8, 1.6, 16)
@@ -71,8 +68,11 @@ function CarFactory.create(name, cframe, bodyColor, accentColor)
 				Size = WHEEL_SIZE,
 				Color = Color3.fromRGB(24, 24, 28),
 				Massless = true,
-				CFrame = cframe
-					* CFrame.new(x * (CHASSIS_SIZE.X / 2 - 0.4), -0.4, z * (CHASSIS_SIZE.Z / 2 - 3.2)),
+				CFrame = cframe * CFrame.new(
+					x * (CHASSIS_SIZE.X / 2 - 0.4),
+					-0.4,
+					z * (CHASSIS_SIZE.Z / 2 - 3.2)
+				),
 			})
 			wheel.Parent = model
 			weld(wheel, chassis)

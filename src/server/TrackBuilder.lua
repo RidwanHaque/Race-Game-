@@ -48,7 +48,8 @@ function TrackBuilder.build()
 		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 
-		local centre = Vector3.new(radial.X * T.radius, roadTopY - T.thickness / 2, radial.Z * T.radius)
+		local centre =
+			Vector3.new(radial.X * T.radius, roadTopY - T.thickness / 2, radial.Z * T.radius)
 		local cframe = CFrame.lookAt(centre, centre + tangent)
 
 		local road = makeRoadPart(
@@ -96,7 +97,8 @@ function TrackBuilder.build()
 			wall.Parent = folder
 		end
 
-		local gateCentre = Vector3.new(radial.X * T.radius, roadTopY + T.gateHeight / 2, radial.Z * T.radius)
+		local gateCentre =
+			Vector3.new(radial.X * T.radius, roadTopY + T.gateHeight / 2, radial.Z * T.radius)
 		local gate = makeRoadPart(
 			"Checkpoint",
 			CFrame.lookAt(gateCentre, gateCentre + tangent),
@@ -118,7 +120,10 @@ function TrackBuilder.build()
 
 	local startLine = makeRoadPart(
 		"StartLine",
-		CFrame.lookAt(startCentre + Vector3.new(0, 0.06, 0), startCentre + startTangent + Vector3.new(0, 0.06, 0)),
+		CFrame.lookAt(
+			startCentre + Vector3.new(0, 0.06, 0),
+			startCentre + startTangent + Vector3.new(0, 0.06, 0)
+		),
 		Vector3.new(T.width, 0.12, 3),
 		Color3.fromRGB(255, 255, 255),
 		Enum.Material.Neon

@@ -69,7 +69,8 @@ function CheckpointService:onTouched(index, hit)
 		-- The gate's own Position is its centre, half a gate above the road. Respawn
 		-- from the road surface or the car is dropped in from above the barrier.
 		local groundY = self.roadY or (gate.Position.Y - gate.Size.Y / 2)
-		local base = Vector3.new(gate.Position.X, groundY + Config.Vehicle.hoverHeight, gate.Position.Z)
+		local base =
+			Vector3.new(gate.Position.X, groundY + Config.Vehicle.hoverHeight, gate.Position.Z)
 		self.respawnCFrame = CFrame.lookAt(base, base + gate.CFrame.LookVector)
 	end
 

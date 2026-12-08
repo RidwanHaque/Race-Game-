@@ -1,0 +1,4 @@
+std = "roblox"
+
+# Vendored agent skills and Rojo build output are not our code.
+exclude = [".agents/**", "build/**"]

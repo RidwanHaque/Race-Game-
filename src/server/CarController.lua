@@ -109,7 +109,8 @@ function CarController:update(dt)
 		-- derivative term feeds the previous command back in and oscillates.
 		self.fallSpeed = 0
 		local errorY = (hit.Position.Y + V.hoverHeight) - position.Y
-		verticalSpeed = math.clamp(errorY * V.hoverStiffness, -V.hoverMaxCorrection, V.hoverMaxCorrection)
+		verticalSpeed =
+			math.clamp(errorY * V.hoverStiffness, -V.hoverMaxCorrection, V.hoverMaxCorrection)
 	else
 		-- Nothing underneath. Fall, rather than hover in place over the void.
 		self.fallSpeed = math.max(self.fallSpeed - V.fallAcceleration * dt, -250)

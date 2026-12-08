@@ -36,7 +36,7 @@ end
 local lapLabel = makeLabel(
 	"Lap",
 	UDim2.new(0, 28, 1, -96),
-	UDim2.new(0, 340, 0, 40),
+	UDim2.fromOffset(340, 40),
 	32,
 	Color3.fromRGB(255, 255, 255)
 )
@@ -44,7 +44,7 @@ local lapLabel = makeLabel(
 local speedLabel = makeLabel(
 	"Speed",
 	UDim2.new(0, 28, 1, -56),
-	UDim2.new(0, 340, 0, 28),
+	UDim2.fromOffset(340, 28),
 	22,
 	Color3.fromRGB(140, 220, 255)
 )
@@ -52,7 +52,7 @@ local speedLabel = makeLabel(
 local gateLabel = makeLabel(
 	"Gate",
 	UDim2.new(1, -368, 1, -56),
-	UDim2.new(0, 340, 0, 28),
+	UDim2.fromOffset(340, 28),
 	18,
 	Color3.fromRGB(150, 156, 176),
 	Enum.TextXAlignment.Right
@@ -61,7 +61,7 @@ local gateLabel = makeLabel(
 local banner = makeLabel(
 	"Banner",
 	UDim2.new(0.5, -300, 0, 96),
-	UDim2.new(0, 600, 0, 64),
+	UDim2.fromOffset(600, 64),
 	44,
 	Color3.fromRGB(255, 255, 255),
 	Enum.TextXAlignment.Center

@@ -1,0 +1,14 @@
+# Build artefacts and local junk
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Rojo / tooling
+.rojo/
+sourcemap.json
+build/
+
+# OS
+.DS_Store
+Thumbs.db

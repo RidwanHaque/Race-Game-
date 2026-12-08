@@ -21,6 +21,14 @@ local baseplate = workspace:FindFirstChild("Baseplate")
 if baseplate then
 	baseplate:Destroy()
 end
+local oldTrack = workspace:FindFirstChild("Track")
+if oldTrack then
+	oldTrack:Destroy()
+end
+local oldCar = workspace:FindFirstChild("Car_01")
+if oldCar then
+	oldCar:Destroy()
+end
 
 local track = TrackBuilder.build()
 
@@ -43,9 +51,12 @@ local state = {
 	totalLaps = Config.Race.laps,
 	checkpoint = 2,
 	speed = 0,
+	finished = false,
 }
 
 local checkpoints = CheckpointService.new(track.checkpoints, car.model, {
+	totalLaps = Config.Race.laps,
+	startCFrame = track.startCFrame,
 	onLap = function(laps)
 		state.laps = laps
 		car.model:SetAttribute("Laps", laps)
@@ -54,12 +65,19 @@ local checkpoints = CheckpointService.new(track.checkpoints, car.model, {
 		state.checkpoint = nextIndex
 		car.model:SetAttribute("NextCheckpoint", nextIndex)
 	end,
+	onFinish = function(laps)
+		state.finished = true
+		state.laps = laps
+		car.model:SetAttribute("Finished", true)
+		car.model:SetAttribute("Laps", laps)
+	end,
 })
 
 -- Published so the HUD, tests and any future spectator view read one source.
 car.model:SetAttribute("Laps", 0)
 car.model:SetAttribute("NextCheckpoint", 2)
 car.model:SetAttribute("TotalLaps", Config.Race.laps)
+car.model:SetAttribute("Finished", false)
 
 --[[
 	Puts a player in the driver seat. The gunner seat stays empty in Slice A;
@@ -100,6 +118,7 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 -- Broadcast at 10 Hz: enough for a smooth HUD, cheap enough not to matter.
+-- The same tick puts a car that has left the circuit back on it.
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
 	accumulator += dt
@@ -108,10 +127,12 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	accumulator = 0
 
+	if car.chassis.Position.Y < Config.Vehicle.outOfBoundsY then
+		controller:teleport(checkpoints:getRespawnCFrame())
+	end
+
 	local look = car.chassis.CFrame.LookVector
 	state.speed = car.chassis.AssemblyLinearVelocity:Dot(look)
 	car.model:SetAttribute("Speed", math.floor(math.abs(state.speed)))
 	raceEvent:FireAllClients(state)
 end)
-
-controller.stopped = checkpoints.destroy

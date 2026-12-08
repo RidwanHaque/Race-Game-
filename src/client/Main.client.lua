@@ -70,8 +70,21 @@ banner.Text = ""
 banner.TextTransparency = 1
 
 local lastLaps = 0
+local finishShown = false
 
 raceEvent.OnClientEvent:Connect(function(state)
+	if state.finished then
+		lapLabel.Text = string.format("LAP %d / %d", state.totalLaps, state.totalLaps)
+		speedLabel.Text = string.format("%d KM/H", math.floor(math.abs(state.speed) * 1.9))
+		gateLabel.Text = "FINISHED"
+		if not finishShown then
+			finishShown = true
+			banner.Text = "FINISH"
+			banner.TextTransparency = 0
+		end
+		return
+	end
+
 	local displayLap = math.min(state.laps + 1, state.totalLaps)
 	lapLabel.Text = string.format("LAP %d / %d", displayLap, state.totalLaps)
 	speedLabel.Text = string.format("%d KM/H", math.floor(math.abs(state.speed) * 1.9))
@@ -79,12 +92,12 @@ raceEvent.OnClientEvent:Connect(function(state)
 
 	if state.laps > lastLaps then
 		lastLaps = state.laps
-		banner.Text = state.laps >= state.totalLaps
-			and "FINISH"
-			or string.format("LAP %d", math.min(state.laps, state.totalLaps))
+		banner.Text = string.format("LAP %d", math.min(state.laps, state.totalLaps))
 		banner.TextTransparency = 0
 		task.delay(1.2, function()
-			banner.TextTransparency = 1
+			if not finishShown then
+				banner.TextTransparency = 1
+			end
 		end)
 	end
 end)

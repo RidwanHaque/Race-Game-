@@ -87,6 +87,21 @@ StarterPlayerScripts/Client
   InputController   driving and aiming input
 ```
 
+### What exists
+
+| Module | Status |
+|---|---|
+| `Config` | built |
+| `CarFactory`, `CarController` | built — hover chassis, two seats, debug-input override |
+| `TrackBuilder`, `CheckpointService` | built — ring circuit, ordered checkpoints, laps |
+| `Main` (server), `Main` (client) | built — boot, seating, HUD |
+| `RaceService`, `CarService`, `PowerupService`, `WeaponService`, `DamageService` | planned, slices B-D |
+| `CameraController`, `InputController` | planned |
+| `Remotes`, `Types` | planned |
+
+Everything above the two `Main` scripts is a target, not a description of the
+tree today. Slice A runs a single car from one boot script.
+
 ### Rules that keep it honest
 
 - The client never decides a lap, a hit, or a pickup. It sends intent; the

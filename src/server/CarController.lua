@@ -23,24 +23,6 @@ local function approach(current, target, maxDelta)
 	return math.max(current - maxDelta, target)
 end
 
--- The seat's float inputs are the accurate ones; the integer versions are the
--- fallback for anything that has not set them.
-local function readSeatAxis(seat, floatName, intName)
-	local ok, value = pcall(function()
-		return seat[floatName]
-	end)
-	if ok and type(value) == "number" then
-		return value
-	end
-	local okInt, intValue = pcall(function()
-		return seat[intName]
-	end)
-	if okInt and type(intValue) == "number" then
-		return intValue
-	end
-	return 0
-end
-
 function CarController.new(car)
 	local chassis = car.chassis
 	local look = chassis.CFrame.LookVector
@@ -53,11 +35,14 @@ function CarController.new(car)
 		linear = car.linear,
 		heading = math.atan2(look.X, look.Z),
 		speed = 0,
+		fallSpeed = 0,
+		falling = false,
 		rayParams = RaycastParams.new(),
 	}, CarController)
 
 	self.rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	self.rayParams.FilterDescendantsInstances = { car.model }
+	self.rayParams.RespectCanCollide = true
 
 	return self
 end
@@ -78,52 +63,75 @@ function CarController:readInput()
 		return 0, 0
 	end
 
-	return readSeatAxis(seat, "ThrottleFloat", "Throttle"), readSeatAxis(seat, "SteerFloat", "Steer")
+	return seat.ThrottleFloat, seat.SteerFloat
 end
 
 function CarController:update(dt)
 	local throttle, steer = self:readInput()
 
-	-- Target speed. Braking is stronger than coasting so the car feels responsive.
+	-- One target speed and one rate of change, so braking and reversing cannot
+	-- disagree with each other.
 	local targetSpeed
+	local accel
 	if throttle > 0 then
 		targetSpeed = throttle * V.maxSpeed
+		accel = V.acceleration
 	elseif throttle < 0 then
-		targetSpeed = self.speed > 0 and throttle * V.brakeDeceleration or throttle * V.reverseSpeed
+		if self.speed > 0 then
+			targetSpeed = 0
+			accel = V.brakeDeceleration
+		else
+			targetSpeed = throttle * V.reverseSpeed
+			accel = V.acceleration
+		end
 	else
 		targetSpeed = 0
-	end
-
-	local accel
-	if throttle == 0 then
 		accel = V.coastDeceleration
-	elseif throttle < 0 and self.speed > 0 then
-		accel = V.brakeDeceleration
-	else
-		accel = V.acceleration
 	end
 
-	if throttle < 0 and self.speed > 0 then
-		-- Holding backwards while rolling forward brakes rather than reverses.
-		self.speed = approach(self.speed, 0, V.brakeDeceleration * dt)
-	else
-		self.speed = approach(self.speed, targetSpeed, accel * dt)
-	end
+	self.speed = approach(self.speed, targetSpeed, accel * dt)
 
-	local speedRatio = math.clamp(math.abs(self.speed) / V.maxSpeed, V.minSpeedFactor, V.speedFactorCeiling)
+	local speedRatio = math.clamp(math.abs(self.speed) / V.maxSpeed, V.minSpeedFactor, 1)
 	self.heading -= steer * V.turnRate * speedRatio * dt
 
 	local forward = Vector3.new(math.sin(self.heading), 0, math.cos(self.heading))
 	local position = self.chassis.Position
 
-	-- Hover: keep the chassis a fixed height above whatever is under it.
 	local hit = workspace:Raycast(position, Vector3.new(0, -V.hoverRayLength, 0), self.rayParams)
-	local groundY = hit and hit.Position.Y or (position.Y - V.hoverHeight)
-	local targetY = groundY + V.hoverHeight
-	local verticalSpeed = math.clamp((targetY - position.Y) * V.hoverStiffness, -V.hoverMaxCorrection, V.hoverMaxCorrection)
+	if hit and hit.Instance:GetAttribute("HoverSurface") ~= true then
+		hit = nil
+	end
+
+	local verticalSpeed
+	if hit then
+		-- Spring-damper toward the hover height; the damping term is what stops
+		-- the car settling a few hundredths above its target.
+		self.falling = false
+		self.fallSpeed = 0
+		local errorY = (hit.Position.Y + V.hoverHeight) - position.Y
+		verticalSpeed = math.clamp(errorY * V.hoverStiffness, -V.hoverMaxCorrection, V.hoverMaxCorrection)
+	else
+		-- Nothing underneath. Fall, rather than hover in place over the void.
+		self.falling = true
+		self.fallSpeed = math.max(self.fallSpeed - V.fallAcceleration * dt, -250)
+		verticalSpeed = self.fallSpeed
+	end
 
 	self.linear.VectorVelocity = forward * self.speed + Vector3.new(0, verticalSpeed, 0)
 	self.align.CFrame = CFrame.lookAt(position, position + forward)
+end
+
+-- Used by the out-of-bounds reset and, later, by respawn after a spin-out.
+function CarController:teleport(cframe)
+	self.speed = 0
+	self.fallSpeed = 0
+	self.falling = false
+	self.chassis.AssemblyLinearVelocity = Vector3.zero
+	self.chassis.AssemblyAngularVelocity = Vector3.zero
+	self.chassis.CFrame = cframe
+	self.heading = math.atan2(cframe.LookVector.X, cframe.LookVector.Z)
+	self.align.CFrame = cframe
+	self.linear.VectorVelocity = Vector3.zero
 end
 
 function CarController:start()

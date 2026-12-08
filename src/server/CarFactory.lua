@@ -33,7 +33,6 @@ local function makePart(props)
 end
 
 local function weld(part, root)
-	part.Anchored = false
 	local constraint = Instance.new("WeldConstraint")
 	constraint.Part0 = root
 	constraint.Part1 = part
@@ -61,7 +60,9 @@ function CarFactory.create(name, cframe, bodyColor, accentColor)
 	})
 	chassis.Parent = model
 
-	-- Decorative wheels. They carry no physics; the hover constraints do the work.
+	-- Decorative wheels. They carry no physics; the hover constraints do the
+	-- work. A Part's Cylinder shape already runs along its local X axis, which
+	-- is the axle direction, so they need no rotation.
 	for _, x in ipairs({ -1, 1 }) do
 		for _, z in ipairs({ -1, 1 }) do
 			local wheel = makePart({
@@ -69,11 +70,9 @@ function CarFactory.create(name, cframe, bodyColor, accentColor)
 				Shape = Enum.PartType.Cylinder,
 				Size = WHEEL_SIZE,
 				Color = Color3.fromRGB(24, 24, 28),
-				Material = Enum.Material.SmoothPlastic,
 				Massless = true,
 				CFrame = cframe
-					* CFrame.new(x * (CHASSIS_SIZE.X / 2 - 0.4), -0.4, z * (CHASSIS_SIZE.Z / 2 - 3.2))
-					* CFrame.Angles(0, 0, math.rad(90)),
+					* CFrame.new(x * (CHASSIS_SIZE.X / 2 - 0.4), -0.4, z * (CHASSIS_SIZE.Z / 2 - 3.2)),
 			})
 			wheel.Parent = model
 			weld(wheel, chassis)

@@ -45,8 +45,10 @@ function TrackBuilder.build()
 
 	for index = 1, T.segments do
 		local angle = (index - 1) * segmentAngle
-		local centre = Vector3.new(math.cos(angle) * T.radius, roadTopY - T.thickness / 2, math.sin(angle) * T.radius)
+		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
+
+		local centre = Vector3.new(radial.X * T.radius, roadTopY - T.thickness / 2, radial.Z * T.radius)
 		local cframe = CFrame.lookAt(centre, centre + tangent)
 
 		local road = makeRoadPart(
@@ -56,6 +58,9 @@ function TrackBuilder.build()
 			Color3.fromRGB(38, 40, 48),
 			Enum.Material.Slate
 		)
+		-- Only these count as ground for the hover raycast. Without this the ray
+		-- hits a barrier top and the spring lifts the car over the wall.
+		road:SetAttribute("HoverSurface", true)
 		road.Parent = folder
 
 		-- Edge lines double as a readable racing line from the chase camera.
@@ -71,11 +76,19 @@ function TrackBuilder.build()
 			line.Parent = folder
 		end
 
+		-- Barriers are measured up from the road surface. A wall sized from the
+		-- segment centre instead tops out below the hovering chassis, and the
+		-- car simply drives over it.
 		for _, side in ipairs({ -1, 1 }) do
 			local offset = side * (T.width / 2 + T.wallThickness / 2)
+			local wallPosition = Vector3.new(
+				radial.X * (T.radius + offset),
+				roadTopY + T.wallHeight / 2,
+				radial.Z * (T.radius + offset)
+			)
 			local wall = makeRoadPart(
 				"Barrier",
-				cframe * CFrame.new(offset, T.wallHeight / 2, 0),
+				CFrame.lookAt(wallPosition, wallPosition + tangent),
 				Vector3.new(T.wallThickness, T.wallHeight, segmentLength),
 				Color3.fromRGB(70, 74, 88),
 				Enum.Material.SmoothPlastic
@@ -83,13 +96,11 @@ function TrackBuilder.build()
 			wall.Parent = folder
 		end
 
+		local gateCentre = Vector3.new(radial.X * T.radius, roadTopY + T.gateHeight / 2, radial.Z * T.radius)
 		local gate = makeRoadPart(
 			"Checkpoint",
-			CFrame.lookAt(
-				Vector3.new(math.cos(angle) * T.radius, roadTopY + T.gateHeight / 2, math.sin(angle) * T.radius),
-				Vector3.new(math.cos(angle) * T.radius, roadTopY + T.gateHeight / 2, math.sin(angle) * T.radius) + tangent
-			),
-			Vector3.new(T.width, T.gateHeight, 2),
+			CFrame.lookAt(gateCentre, gateCentre + tangent),
+			Vector3.new(T.width, T.gateHeight, T.gateThickness),
 			Color3.fromRGB(255, 255, 255),
 			Enum.Material.SmoothPlastic
 		)
@@ -100,10 +111,10 @@ function TrackBuilder.build()
 		checkpoints[index] = gate
 	end
 
-	-- Start line sits on checkpoint 1 so the finish is the thing you drive at.
 	local startAngle = 0
+	local startRadial = Vector3.new(math.cos(startAngle), 0, math.sin(startAngle))
 	local startTangent = Vector3.new(-math.sin(startAngle), 0, math.cos(startAngle))
-	local startCentre = Vector3.new(math.cos(startAngle) * T.radius, roadTopY, math.sin(startAngle) * T.radius)
+	local startCentre = Vector3.new(startRadial.X * T.radius, roadTopY, startRadial.Z * T.radius)
 
 	local startLine = makeRoadPart(
 		"StartLine",
@@ -120,7 +131,10 @@ function TrackBuilder.build()
 	-- A small advance past the line, so the first target is checkpoint 2.
 	local advance = chord * 0.7
 	local startPosition = startCentre + startTangent * advance
-	local startCFrame = CFrame.lookAt(startPosition + Vector3.new(0, Config.Vehicle.hoverHeight, 0), startPosition + startTangent + Vector3.new(0, Config.Vehicle.hoverHeight, 0))
+	local startCFrame = CFrame.lookAt(
+		startPosition + Vector3.new(0, Config.Vehicle.hoverHeight, 0),
+		startPosition + startTangent + Vector3.new(0, Config.Vehicle.hoverHeight, 0)
+	)
 
 	return {
 		folder = folder,

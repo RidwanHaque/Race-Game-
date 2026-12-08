@@ -116,3 +116,94 @@ Two packs that both explain RemoteEvents are one pack plus noise.
 
 Both SHAs live at the top of `update-skills.sh`. Bump one, read its changelog,
 commit the result.
+
+## UI export on this machine (Windows)
+
+The UI skill's commands assume macOS and `python3`. Here:
+
+- **Python:** `python3` is the Microsoft Store stub. Use `py -3`. `Pillow` and
+  `numpy` are installed for the UI scripts.
+- **Browser:** no Chrome installed. Edge is Chromium at
+  `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`; export and
+  mockshot honour `CHROME`, so set it to that path.
+- **Path bug:** the vendored `export.mjs` / `mockshot.mjs` build their own
+  directory from `new URL(import.meta.url).pathname`, which on Windows yields
+  `C:\C:\...` and fails. `.agents/skills` stays pinned and untouched; patched
+  copies live in `ui/.tools/` (one-line `fileURLToPath` fix). Never edit the
+  vendored skill for this — `update-skills.sh` would revert it.
+- **Order**, run from `ui/` with the preview server on `rbx.json`'s port:
+
+```bash
+py -3 build.py
+CHROME=<edge path> node .tools/export.mjs
+py -3 .tools/gen.py
+py -3 .tools/mock.py && py -3 .tools/mockdiff.py     # mean 1-3 / 255 is healthy
+# upload rbx/out/upload_list.json through Studio, then:
+py -3 .tools/assets.py
+py -3 .tools/bundle.py                              # -> rbx/out/RaceUIBuild.rbxmx
+```
+
+Icons: `py -3 .tools/copy_icons.py icons.json --pack <pack folder> --size 256`.
+The pack is not committed; `icons.json` and the copy command are.
+
+## Importing the UI into Studio
+
+The Assets API cannot create Models — `POST /assets/v1/assets` returns
+`400 INVALID_ARGUMENT: Creating Model from a application/octet-stream file is not
+supported yet`, and the same for `application/xml`. So `RaceUIBuild.rbxmx` is not
+uploaded anywhere. The build is written into Studio as module source and built in
+place instead:
+
+1. Copy `roblox/ui/*.luau` plus the skill's `Builder.luau` and `PropertySweep.luau`
+   into `ui/ui_build/`. The preview server serves it on `127.0.0.1:8870`.
+2. Allow `127.0.0.1:8870` in Studio → Assistant Settings → MCP Permissions → HTTP
+   (one-time; without it `HttpService` refuses the domain).
+3. `execute_luau` fetches each file and writes it to a `ModuleScript` under
+   `ServerStorage.RaceUIBuild`. Byte counts must match the files on disk — that is
+   the check that nothing was mangled in transit.
+4. `require(...Builder).build()`, then `fit()` twice with the ScreenGui enabled.
+   The second pass must move no label at all; a repeating "resized" percentage is
+   the reporter's rounding, not convergence.
+5. `PropertySweep.atSizes(root, {1920x1080, 1366x768, 844x390})` and read every
+   report line. `IMG_NOTLOADED` only matters for *visible* images.
+
+`ui/ui_build/` is a generated staging copy and is gitignored.
+
+## Seeing the Studio render
+
+`screen_capture` is the default for anything visual (`AGENTS.md` step 5), but a
+full 2576×1424 Studio window is larger than the cloud transport will carry: it
+answers `media omitted: too large to send to Cloud`, with no size option. Use the
+local capture instead:
+
+```bash
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/studio-capture.ps1 -Restore
+```
+
+It writes `ui/shots/studio-hud.png`. The script owns that default, so pass `-OutFile` only for a different render.
+
+- Targets the `RobloxStudioBeta` process **exactly**. A `*Studio*` match also catches
+  Visual Studio, Android Studio and Studio3T, and picking the largest window would
+  then capture one of those.
+- Grabs its largest window with `PrintWindow`, and falls back to a screen copy **only**
+  when `PrintWindow` comes back black *and* Studio is already the foreground window.
+  No other window is ever captured.
+- Downscales to `-MaxWidth`. The default 1400 gives 570-640 KB, under
+  the 768 KB read limit. At 1600 the same view produced 782 KB, which cannot be
+  opened, so 1600 *can* exceed it — the default is chosen to stay below.
+- Prints JSON: `path`, `window`, `saved`, `bytes`, `method`, `printWindowOk`,
+  `blackFrac`. Anything above 90% black **throws** rather than saving a blank image.
+- `-Restore` un-minimises the window with `SW_SHOWNOACTIVATE`, which does not take
+  focus. It is opt-in because it changes what is on the user's screen. Without it a
+  minimised window (a 160×28 rect) fails with a clear message — no capture can read a
+  minimised window.
+- The write is atomic: a partial file is moved into place only on success, so a failed
+  run leaves the previous image untouched rather than replacing it with a blank. That
+  also means **check the exit code** — a stale render stays readable, and only the
+  status distinguishes it from a current one.
+- Output goes to `ui/shots/`, which is gitignored.
+
+To inspect one element, crop and upscale it with Pillow and keep the result under
+~768 KB. Verify colours by sampling pixels (`Counter(crop.getdata())`) rather than
+squinting at a downscaled shot: a 2px ink outline around cream type reads as "brown
+text" at 1600px wide and is not.

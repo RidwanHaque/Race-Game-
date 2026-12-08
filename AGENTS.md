@@ -67,7 +67,11 @@ look it up; do not guess from a name that sounds right.
    `docs/WORKFLOW.md`; do not restate it, it drifts.
 5. Playtest with the MCP: `start_stop_play`, then `get_console_output`;
    assert real state with `execute_luau` in `Server` or `Client`; use
-   `screen_capture` for anything visual.
+   `screen_capture` for anything visual. One exception: a full-size Studio window
+   is larger than the transport will carry, and `screen_capture` answers
+   `media omitted: too large to send to Cloud` with no size option. Then use
+   `tools/studio-capture.ps1`, which writes a bounded PNG to `ui/shots/` instead.
+   See `docs/WORKFLOW.md` → Seeing the Studio render.
 6. `start_stop_play` off when finished. Leave the place in Edit mode.
 
 ## Honesty rules

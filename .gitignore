@@ -12,3 +12,12 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# UI review renders
+ui/shots/
+
+# generated UI staging copy for the Studio import
+ui/ui_build/
+
+# generated UI exports, uploads and bundle (rebuild with ui/.tools/bundle.py)
+ui/rbx/

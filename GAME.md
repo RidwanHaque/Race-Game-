@@ -19,11 +19,11 @@ two people who cannot do each other's job.
 | 2 | World | not started |
 | 3 | Models | not started |
 | 4 | Systems | not started |
-| 5 | UI | not started |
+| 5 | UI | in progress — style kit + driver HUD **built in Studio** (`StarterGui.RaceUI`); gunner HUD, lobby, results, pause, touch not built |
 | 6 | VFX | not started |
 | 7 | Audio | not started |
 | 8 | QA | not started |
-| 9 | Launch | blocked: place not linked to the experience |
+| 9 | Launch | not started — place is linked (`126647410698170`), nothing published |
 
 Nothing gets built past a phase until the phase before it is signed off.
 
@@ -41,20 +41,33 @@ Nothing gets built past a phase until the phase before it is signed off.
   → theme pass.
 - **Workflow before content.** No game code until the toolchain and skills are
   settled. (This phase.)
+- **Art direction: tropical cartoon.** Bright island circuit — warm sand, lagoon
+  teal, mango and hibiscus accents, chunky dark-brown outlines, rounded shapes.
+  No neon, no sci-fi, no glass panels. The world and the UI share this one
+  style.
+- **UI is HTML-first, then exported.** Screens are designed in `ui/` with the
+  vendored `roblox-ui-maker` pipeline, approved as HTML, exported to native
+  ScreenGuis and bundled as `.rbxmx`. Gemini or any other model may supply
+  reference art and copy; it does not write the UI code.
+- **The bundle goes into Studio as module source, not as an uploaded Model.**
+  The Assets API refuses Models (`Creating Model from a application/octet-stream
+  file is not supported yet`), so `Builder` + `Data_*` + `AssetIds` are fetched
+  from the local preview server and written to `ServerStorage.RaceUIBuild`.
+  See `docs/WORKFLOW.md` → Importing the UI into Studio.
 
 ## Ids
 
 | Thing | Value |
 |---|---|
 | Repo | <https://github.com/RidwanHaque/Race-Game-.git> |
-| Studio place | `Place2`, `PlaceId 0`, **not linked to the experience** |
-| Place id | — |
-| Universe id | — |
+| Studio place | `Place3`, Edit mode, saved to Roblox |
+| Place id | `126647410698170` |
+| Universe id | `10782278050` |
+| UI build in Studio | `ServerStorage.RaceUIBuild` (Builder, Data_HUD, Data_Manifest, AssetIds, PropertySweep) |
+| UI ScreenGui | `StarterGui.RaceUI` |
 
 ## Open questions
 
 - Does the gunner need a separate camera, or does a wider chase cam cover it?
 - Can the driver defend at all, or is that exclusively the gunner's job?
 - Cars per server: 4 (8 players) for a first test; the layout assumes 6 (12).
-- Art direction: neon night circuit first (cheapest to make look good), or a
-  stylised daylight track (easier to read)?

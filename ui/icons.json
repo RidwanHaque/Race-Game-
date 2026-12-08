@@ -1,0 +1,23 @@
+{
+  "play": "play",
+  "settings": "settings",
+  "sound_on": "sound_on",
+  "sound_off": "sound_off",
+  "trophy": "trophy",
+  "close": "x_mark",
+  "lock": "lock",
+  "check": "check",
+  "coin": "coin",
+  "warning": "warning",
+  "info": "info",
+  "speed": "stats",
+  "boost": "lightning_bolt",
+  "aim": "action_aim",
+  "shield": "power_meter",
+  "item": "inventory_bag",
+  "flag": "leaderboard",
+  "home": "home",
+  "refresh": "refresh",
+  "left": "arrow_left",
+  "right": "arrow_right"
+}

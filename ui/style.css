@@ -1,0 +1,114 @@
+/* TROPICAL CARTOON — per-game tokens read from ref.webp (Tropic Rush menu).
+   Load order: kit.css -> styles/stud.css (structure/ramps fallback) -> style.css this file.
+   Every value here has a Roblox equivalent (STYLE.md "Token table"). */
+
+:root {
+  /* outlines and surfaces: one warm brown replaces the near-black */
+  --ink: #3b1d0a;
+  --panel-ol: #3b1d0a;
+  --glass: rgba(255, 245, 224, .97);
+  --glass-card: rgba(255, 250, 238, .98);
+  --glass-rim: rgba(255, 255, 255, .75);
+  --panel-bw: 6px;
+  --panel-rad: 30px;
+
+  /* plates */
+  --plate-ow: 5px;
+  --plate-rad: 22px;
+  --lip-h: 10px;
+  --sel: #ffd23a;
+
+  /* text: heavy rounded, brown outline, cream-to-white face */
+  --font: 'Fredoka', sans-serif;
+  --font2: 'Nunito', sans-serif;
+  --text-ol: #3b1d0a;
+  --stroke-k: .9;
+  --drop-k: 1;
+  --text-fill: linear-gradient(#fffdf6 54%, #ffe9c4);
+}
+
+/* ---------- cartoon plate: glossy instead of studded ---------- */
+.plate::before {
+  left: 8%; right: 8%; top: 4px; height: 34%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .06));
+  mix-blend-mode: normal;
+  opacity: .9;
+}
+.plate {
+  box-shadow: inset 2px 0 0 var(--side), inset -2px 0 0 var(--side), 0 var(--lip-h, 10px) 0 var(--lip2, rgba(0, 0, 0, .25)), 0 4px 0 rgba(59, 29, 10, .35);
+}
+.plate > .lbl { font-family: var(--font); }
+
+/* ---------- colour ramps (one brown outline everywhere) ---------- */
+.c-green  { --ol: #3b1d0a; --rim: #b9f6a0; --side: rgba(255, 255, 255, .35); --top: #7de05a; --mid: #3fce3a; --bot: #22b02e; --lip: #167a1f; --lip2: #0e5c17; --oc: #3b1d0a; }
+.c-yellow { --ol: #3b1d0a; --rim: #fff3b0; --side: rgba(255, 255, 255, .35); --top: #ffe36b; --mid: #ffc32e; --bot: #ffb300; --lip: #c47a00; --lip2: #9c5c00; --oc: #3b1d0a; }
+.c-red    { --ol: #3b1d0a; --rim: #ffc0c8; --side: rgba(255, 255, 255, .30); --top: #ff8f9e; --mid: #fb6b80; --bot: #ee4b66; --lip: #b02440; --lip2: #8a1730; --oc: #3b1d0a; }
+.c-blue   { --ol: #3b1d0a; --rim: #b6f5ff; --side: rgba(255, 255, 255, .35); --top: #5fe0ee; --mid: #22c3d4; --bot: #12b0c4; --lip: #0b7285; --lip2: #075662; --oc: #3b1d0a; }
+.c-orange { --ol: #3b1d0a; --rim: #ffd7a6; --side: rgba(255, 255, 255, .30); --top: #ffb066; --mid: #ff8f2e; --bot: #f97316; --lip: #b04a00; --lip2: #8a3800; --oc: #3b1d0a; }
+.c-wood   { --ol: #3b1d0a; --rim: #c9884f; --side: rgba(255, 220, 180, .25); --top: #b4692c; --mid: #8b4513; --bot: #7a3a0f; --lip: #4a2308; --lip2: #331704; --oc: #3b1d0a; }
+.c-cream  { --ol: #3b1d0a; --rim: #ffffff; --side: rgba(255, 255, 255, .55); --top: #fffdf6; --mid: #fff4dc; --bot: #ffe9c6; --lip: #d9a96b; --lip2: #c08a4e; --oc: #3b1d0a; }
+.c-grey   { --ol: #3b1d0a; --rim: #f0e6da; --side: rgba(255, 255, 255, .30); --top: #cfc4b6; --mid: #b3a696; --bot: #a2947f; --lip: #6b5a47; --lip2: #54452f; --oc: #3b1d0a; }
+.c-purple { --ol: #3b1d0a; --rim: #e9c6ff; --side: rgba(255, 255, 255, .30); --top: #c98cff; --mid: #a75cf2; --bot: #9440e0; --lip: #5b1d9c; --lip2: #44137a; --oc: #3b1d0a; }
+.c-gold   { --ol: #3b1d0a; --rim: #fffbe0; --side: rgba(255, 255, 255, .35); --top: #ffe98a; --mid: #ffd23a; --bot: #ffb81c; --lip: #b87400; --lip2: #8c5800; --oc: #3b1d0a; }
+
+/* ---------- text fills ---------- */
+.f-green  { --fg: linear-gradient(#eaffd6 12%, #7bf05a 52%, #2fbf2f); }
+.f-yellow { --fg: linear-gradient(#fff6b0 10%, #ffd23a 55%, #ff9f1a); }
+.f-blue   { --fg: linear-gradient(#d6f7ff 10%, #56d7ef 55%, #14a9c4); }
+.f-red    { --fg: linear-gradient(#ffd9d2 10%, #ff7361 55%, #e83b3b); }
+.f-orange { --fg: linear-gradient(#ffe2b8 10%, #ffab4a 55%, #f97316); }
+.f-gold   { --fg: linear-gradient(#fffbe0 5%, #ffe066 45%, #ffb300 80%, #ff9500); }
+.f-grey   { --fg: linear-gradient(#fbf6ee, #d8cdbe); }
+.f-cream  { --fg: linear-gradient(#fffdf6, #ffe9c4); }
+.f-white  { --fg: linear-gradient(#ffffff 55%, #fff4dc); }
+
+/* ---------- parchment cards / slots ---------- */
+.tile {
+  border: 5px solid var(--ink);
+  border-radius: 20px;
+  background: linear-gradient(#fffdf6, #fff1d2 55%, #ffe4b8);
+  box-shadow: inset 0 0 0 3px #ffffff, 0 6px 0 var(--ink);
+}
+.tile.dim { background: linear-gradient(#cbbfae, #b3a68f 60%, #9c8d76); box-shadow: inset 0 0 0 3px #e6dccd, 0 6px 0 var(--ink); }
+
+/* ---------- bars: dark wood trough, bright glossy fill ---------- */
+.bar {
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  background: #5c2d0c;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, .45);
+}
+.bar > i { border-radius: 999px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .45); }
+.g-lagoon { background: linear-gradient(#7ff0f8, #12b0c4); }
+.g-palm   { background: linear-gradient(#a6f57e, #2fbf2f); }
+.g-mango  { background: linear-gradient(#fff0a0, #ffb300); }
+.g-coral  { background: linear-gradient(#ffb3bd, #ee4b66); }
+.g-violet { background: linear-gradient(#e5b7ff, #9440e0); }
+
+/* ---------- live-world stand-in: sunny coast road ---------- */
+.world {
+  background:
+    radial-gradient(circle at 14% 18%, rgba(255, 245, 170, .95) 0 9%, rgba(255, 245, 170, 0) 9.5%),
+    linear-gradient(#5ec8ee 0%, #9fe6f7 34%, #14b8c4 34.2%, #0e9fb0 54%, #ffe7bc 54.2%, #ffd79a 100%);
+}
+.world::before {
+  content: '';
+  position: absolute; left: -10%; right: -10%; top: 58%; bottom: -6%;
+  background: linear-gradient(#6f747c 0%, #5b6068 55%, #4d525a 100%);
+  clip-path: polygon(32% 0, 68% 0, 100% 100%, 0 100%);
+}
+.world::after {
+  content: '';
+  position: absolute; left: 50%; top: 62%; bottom: 0; width: 10px; margin-left: -5px;
+  background: repeating-linear-gradient(180deg, #ffe7bc 0 46px, rgba(255, 231, 188, 0) 46px 104px);
+}
+
+/* ---------- design-only page background ---------- */
+html, body { background: #2b1a10; }
+.cap {
+  font-family: var(--font2);
+  background: rgba(43, 26, 16, .8);
+  border-color: rgba(255, 231, 188, .5);
+  color: #ffe9c4;
+}

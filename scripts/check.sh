@@ -53,4 +53,29 @@ else
 	TYPES="passed"
 fi
 
+echo "== powershell (syntax) =="
+# The tools/ scripts are behaviour too, and nothing else parses them.
+PS_BIN=$(command -v pwsh || command -v powershell || true)
+if [ -z "$PS_BIN" ]; then
+	echo "powershell not available — tools/*.ps1 syntax unchecked"
+else
+	PS_FILES=0
+	for f in tools/*.ps1; do
+		[ -e "$f" ] || continue
+		PS_FILES=$((PS_FILES + 1))
+		"$PS_BIN" -NoProfile -NonInteractive -Command \
+			"\$t = \$null; \$e = \$null; [void][System.Management.Automation.Language.Parser]::ParseFile('$f', [ref]\$t, [ref]\$e); if (\$e.Count -gt 0) { \$e | ForEach-Object { Write-Error (\$_.Message) }; exit 1 }" ||
+			{
+				echo "FAIL: $f has syntax errors" >&2
+				exit 1
+			}
+	done
+	if [ "$PS_FILES" -eq 0 ]; then
+		# Same rule as the Luau branch: nothing to parse is not a pass.
+		echo "no tools/*.ps1 — nothing to parse (not a pass)"
+	else
+		echo "$PS_FILES script(s) parse"
+	fi
+fi
+
 echo "== static gates passed: format, lint, build | types: $TYPES =="

@@ -1,0 +1,13 @@
+{
+  "gui": "RaceUI",
+  "templates_folder": "RaceUITemplates",
+  "port": 8870,
+  "design": [1920, 1080],
+  "luau_out": "../roblox/ui",
+  "stud_asset": "",
+  "font_map": {"Fredoka": "FredokaOne", "Nunito": "Nunito"},
+  "screens": [
+    {"name": "HUD", "page": "hud", "groups": ["PositionStack", "LapProgress", "Integrity", "SpeedCluster", "ItemSocket", "Warning"], "visible": true, "hud": true}
+  ],
+  "templates": []
+}

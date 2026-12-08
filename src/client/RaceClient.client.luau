@@ -58,13 +58,59 @@ local function applyPlayerState()
 	end
 end
 
-local function currentSpeedKmh(): number
+-- A moving part's replicated velocity reads 0 on most frames, because the client
+-- only sees a new CFrame when the server sends one. Measuring over a short window
+-- of positions gives a steady number instead of a 0/full-speed flicker.
+local SPEED_WINDOW_SECONDS = 0.3
+type SpeedSample = { at: number, position: Vector3 }
+local speedHistory: { SpeedSample } = {}
+
+local function movingPart(): BasePart?
 	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	-- In a seat the car is what is moving, and the seated Humanoid's own velocity
+	-- stays near zero, so read the seat's assembly instead of the character's.
+	local seat = humanoid and humanoid.SeatPart
+	if seat then
+		return seat
+	end
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
-		return root.AssemblyLinearVelocity.Magnitude * 3.6
+		return root
 	end
-	return 0
+	return nil
+end
+
+local function currentSpeedKmh(): number
+	local part = movingPart()
+	if not part then
+		speedHistory = {}
+		return 0
+	end
+
+	-- While seated, the server's own reading of the car wins: it is exact, where a
+	-- client can only infer speed from replicated positions.
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.SeatPart then
+		local published = ReplicatedStorage:GetAttribute("CarSpeed")
+		if typeof(published) == "number" then
+			return published
+		end
+	end
+
+	local now = os.clock()
+	table.insert(speedHistory, { at = now, position = part.Position })
+	while #speedHistory > 1 and now - speedHistory[1].at > SPEED_WINDOW_SECONDS do
+		table.remove(speedHistory, 1)
+	end
+
+	local oldest = speedHistory[1]
+	local span = now - oldest.at
+	if span < 0.05 then
+		return 0
+	end
+	return ((part.Position - oldest.position).Magnitude / span) * 3.6
 end
 
 local function raceTimeSeconds(): number?

@@ -17,8 +17,8 @@ two people who cannot do each other's job.
 | 0 | Concept / study | not started |
 | 1 | Design + economy | rules v1 written (`GAME.md` → Race rules); economy not started |
 | 2 | World | not started |
-| 3 | Models | in progress — three cars modelled in Blender, one painted atlas each, **not imported** |
-| 4 | Systems | in progress — race state machine, checkpoint validation and HUD binding in `src/`, gated |
+| 3 | Models | in progress — HexTech imported, scaled and placed in `Workspace.Cars`; Aquatic and Cybertronian are still Blender-only |
+| 4 | Systems | in progress — race state machine, checkpoint validation, HUD binding and the hover car (`CarService`, `CarClient`) in `src/`, gated |
 | 5 | UI | in progress — style kit + driver HUD **built in Studio** (`StarterGui.RaceUI`); gunner HUD, lobby, results, pause, touch not built |
 | 6 | VFX | not started |
 | 7 | Audio | not started |
@@ -31,8 +31,15 @@ Nothing gets built past a phase until the phase before it is signed off.
 
 - **New universe, new place.** Not a PortalPalooza mode.
 - **GitHub + Rojo from day one.** Files are the source of truth.
-- **Hover chassis**, not wheels: `LinearVelocity` + `AlignOrientation`. No
-  tipping, one config file to tune, replicates predictably.
+- **Hover chassis**, not wheels — but moved kinematically, not by actuators. The
+  `LinearVelocity` + `AlignOrientation` build hit its target speed exactly on an
+  empty part and collapsed to a crawl on the real car: a seated player welds a
+  client-simulated Humanoid into the assembly, and its replicated CFrame wins the
+  tug of war. `CarService` now integrates the position and sets the CFrame each
+  step — exact speed, no tipping, one config file to tune. The cost is that world
+  geometry does not stop the car yet; a raycast collision response is owed.
+- **Plain `Seat`, not `VehicleSeat`,** for both seats. A VehicleSeat runs its own
+  vehicle controller and fights anything else that moves the car.
 - **Gunner faces backwards.** Damage hits the car, never the player.
 - **Checkpoint 1 is the finish line**, and the car starts past it, so reversing
   cannot farm laps.
@@ -54,6 +61,12 @@ Nothing gets built past a phase until the phase before it is signed off.
   file is not supported yet`), so `Builder` + `Data_*` + `AssetIds` are fetched
   from the local preview server and written to `ServerStorage.RaceUIBuild`.
   See `docs/WORKFLOW.md` → Importing the UI into Studio.
+- **Cars travel as GLB → Open Cloud Model asset.** The Assets API still refuses
+  `.rbxmx`/octet-stream, but a `.glb` Model uploads and approves. The importer
+  lands a car at 1 m = 1 stud (3.57× too small) with an arbitrary yaw, so scale,
+  orientation and anchoring are corrected after insert. `tools/export-car.py`
+  records triangles, metres and facing beforehand so the import can be checked
+  against the source rather than eyeballed.
 
 ## Race rules (v1)
 
@@ -91,6 +104,20 @@ the shape, not the tuning.
 | UI build in Studio | `ServerStorage.RaceUIBuild` (Builder, Data_HUD, Data_Manifest, AssetIds, PropertySweep) |
 | UI ScreenGui | `StarterGui.RaceUI` |
 | Car models | `C:\Users\ridwa\Documents\Roblox Blender Projects\Racing Project Models` — `Aquatic Car.blend`, `Cybertronian Car.blend`, `HexTech Car.blend`, plus `arcane` / `cybertron` / `spongebob` `.glb` + brushstroke atlas PNGs |
+| HexTech car | asset `116861207258035` (Model), texture auto-imported as `90286253564656`, in place as `Workspace.Cars.HexTechCar`, 8.83 × 5.34 × 14.98 studs, nose on −Z |
+
+## The car
+
+- `Workspace.Cars.HexTechCar`, one mesh, 8.83 × 5.34 × 14.98 studs, nose on −Z.
+- Controls: **W/S** or up/down throttle, **A/D** or left/right steer. Input goes
+  through one clamped remote (`ReplicatedStorage.Remotes.CarInput`) at 20 Hz; the
+  server owns the motion and the client only sends intent.
+- 75 studs/s forward (270 km/h on the HUD), 28 reverse, 1.7 rad/s turn, hovering
+  3.2 studs above the ground under the car.
+- Two seats: driver forward, gunner backwards. Only the driver seat is wired.
+- Debug: set the `ReplicatedStorage` attribute `CarDebugThrottle` (and
+  `CarDebugSteer`) to a number to drive the car from the server without a
+  keyboard. Unset them to hand control back.
 
 ## Open questions
 

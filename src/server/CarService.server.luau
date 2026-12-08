@@ -186,6 +186,28 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	end
 end)
 
+-- R publishes diagnostic attributes so a playtest can be measured without a
+-- script in the player: FrameDt is the largest physics step seen recently (a big
+-- spike means the server is hitching, which the car shows as judder), and
+-- NetRTTSeconds is the player's round trip to this server (which the camera
+-- shows as trailing).
+local lastStepSeen = 0
+local function publishDiagnostics()
+	local now = os.clock()
+	local dt = if lastStepSeen > 0 then now - lastStepSeen else 0
+	lastStepSeen = now
+	local previous = ReplicatedStorage:GetAttribute("FrameDt")
+	local worst = if typeof(previous) == "number" then math.max(previous * 0.85, dt) else dt
+	ReplicatedStorage:SetAttribute("FrameDt", worst)
+end
+
+RunService.Heartbeat:Connect(function()
+	local previous = ReplicatedStorage:GetAttribute("FrameDt")
+	if typeof(previous) == "number" and previous > 0.05 then
+		warn(string.format("CarService: physics step spiked to %.0f ms", previous * 1000))
+	end
+end)
+
 local function readInputs(chassis: Chassis): (number, number, boolean)
 	local now = os.clock()
 	local throttle, steer, handbrake = 0, 0, false
@@ -286,7 +308,24 @@ local function step(delta: number)
 		chassis.lastPublished = now
 		ReplicatedStorage:SetAttribute(SPEED_ATTR, chassis.velocity.Magnitude * 3.6)
 	end
+	publishDiagnostics()
 end
+
+Players.PlayerAdded:Connect(function(player)
+	player:SetAttribute("NetRTTSeconds", 0)
+	for _ = 1, 20 do
+		task.wait(1)
+		if not player.Parent then
+			return
+		end
+		local ok, seconds = pcall(function()
+			return player:GetNetworkPing()
+		end)
+		if ok and typeof(seconds) == "number" then
+			player:SetAttribute("NetRTTSeconds", seconds)
+		end
+	end
+end)
 
 -- Seating -------------------------------------------------------------------
 

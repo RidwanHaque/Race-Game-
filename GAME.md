@@ -51,13 +51,15 @@ Nothing gets built past a phase until the phase before it is signed off.
   marker grid in the cabin and reading the cushion's coordinates off the
   viewport: `DriverSeatX = -1.05, DriverSeatY = 0.2, DriverSeatZ = -0.15`.
   `Model:ScaleTo` is a silent no-op on the playtest avatar (R15, reports the new
-  scale, parts never change), so the avatar cannot be shrunk; it is seated low
-  enough that head and shoulders clear the bodywork.
+  scale, parts never change), so the avatar cannot be shrunk; the seat sits at
+  `DriverSeatY = -0.75`, below the cushion, so in first person the eye clears the
+  bodywork and the windscreen rail is in frame.
 - **Drift is a velocity vector, not a scripted slide.** The car keeps a horizontal
   velocity that is *not* forced onto its nose: steering turns the heading, grip
   pulls the sideways part of the velocity back in line at `GripRate` (1/s), and
-  Space is a handbrake that drops grip to `HandbrakeGripRate` and sharpens the
-  lock. Measured at top speed: 166°/s of steering with ~15° of slip, and ~38° of
+  **Shift** is the handbrake that drops grip to `HandbrakeGripRate` and sharpens
+  the lock. It is not Space: Space is Roblox's jump, and jumping while seated
+  throws you out of the car, which is exactly what a test found. Measured at top speed: 166°/s of steering with ~15° of slip, and ~38° of
   slide on the handbrake. Turning that is not slippery feels wrong on a hover
   racer, so this is deliberate — tune `GripRate` first if it is off.
 - **Chase camera is a smoothed rig with velocity feed-forward.** Plain lerping

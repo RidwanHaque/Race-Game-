@@ -29,7 +29,9 @@ local LOOK_HEIGHT = 2.6
 local POSITION_RESPONSE = 5.5
 local AIM_RESPONSE = 7
 local FIRST_PERSON_RESPONSE = 22
-local FIRST_PERSON_EYE = 1.5
+-- Above the seat by the avatar's seated eye height (root to head centre, plus a
+-- little). Lower than this and the eye sits inside the bodywork.
+local FIRST_PERSON_EYE = 2.55
 
 local BASE_FOV = 66
 local SPEED_FOV_GAIN = 9
@@ -52,6 +54,7 @@ local smoothedLook = Vector3.zero
 local currentFov = BASE_FOV
 local ownsCamera = false
 local lastBodyPosition: Vector3? = nil
+local lastStepDelta = 0
 local carVelocity = Vector3.zero
 
 local function carModel(): Model?
@@ -97,6 +100,8 @@ local function speedKmh(): number
 end
 
 local function release()
+	lastBodyPosition = nil
+	carVelocity = Vector3.zero
 	if ownsCamera then
 		setCharacterHidden(false)
 		camera.CameraType = Enum.CameraType.Custom
@@ -143,7 +148,7 @@ local function update(delta: number)
 	local targetFov: number
 
 	if mode == FIRST_PERSON then
-		local eye = seat.CFrame * CFrame.new(0, FIRST_PERSON_EYE, -0.6)
+		local eye = seat.CFrame * CFrame.new(0, FIRST_PERSON_EYE, -1.2)
 		targetPosition = eye.Position
 		targetLook = targetPosition + forward * 30 + Vector3.new(0, 0.4, 0)
 		response = FIRST_PERSON_RESPONSE
@@ -159,8 +164,10 @@ local function update(delta: number)
 
 	-- Velocity of the car as the client sees it, for feed-forward. The body is moved
 	-- by the server, so measure it rather than trusting a physics velocity.
-	if lastBodyPosition then
-		local measured = (bodyCFrame.Position - lastBodyPosition) / math.max(delta, 0.001)
+	-- Short gaps (two steps inside one frame) report a velocity of near zero and
+	-- would drag the feed-forward around, so only whole frames are measured.
+	if lastBodyPosition and lastStepDelta > 1 / 240 then
+		local measured = (bodyCFrame.Position - lastBodyPosition) / lastStepDelta
 		if measured.Magnitude < 400 then
 			carVelocity = carVelocity:Lerp(measured, 0.35)
 		end
@@ -199,4 +206,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
-RunService:BindToRenderStep("CarCamera", Enum.RenderPriority.Camera.Value + 1, update)
+RunService:BindToRenderStep("CarCamera", Enum.RenderPriority.Camera.Value + 1, function(delta)
+	lastStepDelta = delta
+	update(delta)
+end)

@@ -31,7 +31,7 @@ local Config = {
 		TurnSpeedFloor = 0.45,
 		-- Drift. The car keeps a velocity vector that is not forced onto its nose:
 		-- sideways speed bleeds off at GripRate (1/s). Low grip = the tail steps out.
-		-- Handbrake (Space) drops it further and sharpens the lock.
+		-- Handbrake (Shift) drops it further and sharpens the lock.
 		GripRate = 4.8,
 		HandbrakeGripRate = 2.2,
 		HandbrakeSteerBoost = 1.15,
@@ -40,7 +40,10 @@ local Config = {
 		-- -Z is the nose and local -X is the driver's left. Sunk low because
 		-- Model:ScaleTo is a no-op on this rig, so the avatar cannot be shrunk.
 		DriverSeatX = -1.05,
-		DriverSeatY = 0.2,
+		-- Below the cushion's surface: in first person the eye line has to clear the
+		-- bodywork and the windscreen frame, which the avatar's shoulder height sat
+		-- above.
+		DriverSeatY = -0.75,
 		DriverSeatZ = -0.15,
 		-- How long a control input stays live after the packet that carried it.
 		-- Stops a lost release packet from leaving the throttle stuck on.

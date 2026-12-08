@@ -2,7 +2,7 @@
 -- Sends throttle, steer and handbrake while the local player is in a seat. It
 -- sends nothing else and decides nothing: the server clamps the values and owns
 -- the motion. Keys are read through UserInputService so keyboard and gamepad both
--- work. Space is the handbrake, which is what makes the car slide.
+-- work. Shift is the handbrake, which is what makes the car slide.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,7 +28,9 @@ local THROTTLE_UP = { Enum.KeyCode.W, Enum.KeyCode.Up }
 local THROTTLE_DOWN = { Enum.KeyCode.S, Enum.KeyCode.Down }
 local STEER_LEFT = { Enum.KeyCode.A, Enum.KeyCode.Left }
 local STEER_RIGHT = { Enum.KeyCode.D, Enum.KeyCode.Right }
-local HANDBRAKE = { Enum.KeyCode.Space }
+-- Not Space: Roblox jumps with Space, and a jump while seated throws you out of
+-- the car, so holding it to drift also ejected the driver.
+local HANDBRAKE = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
 
 local function readAxes(): (number, number, boolean)
 	local throttle = 0
@@ -54,6 +56,39 @@ local function seated(): boolean
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
 	return seat ~= nil and seat:IsA("Seat")
+end
+
+-- Space means jump to the engine. While driving it does nothing but eject the
+-- driver, so swallow it and keep the humanoid's jump off for the whole session.
+local function blockJump()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	end
+end
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.Space then
+		for _, h in player.Character:GetChildren() do
+			if h:IsA("Humanoid") then
+				h:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+			end
+		end
+	end
+end)
+
+player.CharacterAdded:Connect(function(character)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	end
+end)
+if player.Character then
+	blockJump()
 end
 
 local accumulated = 0

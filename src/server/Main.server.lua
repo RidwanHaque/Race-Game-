@@ -73,6 +73,8 @@ local checkpoints = CheckpointService.new(track.checkpoints, car.model, {
 		state.laps = laps
 		car.model:SetAttribute("Finished", true)
 		car.model:SetAttribute("Laps", laps)
+		-- 0 means "no next gate": a finished race has no next checkpoint.
+		car.model:SetAttribute("NextCheckpoint", 0)
 		task.delay(Config.Race.restartDelay, function()
 			if state.finished then
 				resetRace()

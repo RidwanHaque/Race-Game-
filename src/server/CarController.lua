@@ -36,7 +36,6 @@ function CarController.new(car)
 		heading = math.atan2(look.X, look.Z),
 		speed = 0,
 		fallSpeed = 0,
-		falling = false,
 		rayParams = RaycastParams.new(),
 	}, CarController)
 
@@ -53,13 +52,14 @@ function CarController:readInput()
 		return 0, 0
 	end
 
-	local debugThrottle = seat:GetAttribute("DebugThrottle")
-	local debugSteer = seat:GetAttribute("DebugSteer")
-	if type(debugThrottle) == "number" or type(debugSteer) == "number" then
-		return debugThrottle or 0, debugSteer or 0
-	end
-
+	-- A real driver always wins. Debug input only drives an empty seat, so a
+	-- stray attribute in the place cannot silently hijack the car.
 	if not seat.Occupant then
+		local debugThrottle = seat:GetAttribute("DebugThrottle")
+		local debugSteer = seat:GetAttribute("DebugSteer")
+		if type(debugThrottle) == "number" or type(debugSteer) == "number" then
+			return debugThrottle or 0, debugSteer or 0
+		end
 		return 0, 0
 	end
 
@@ -104,15 +104,14 @@ function CarController:update(dt)
 
 	local verticalSpeed
 	if hit then
-		-- Spring-damper toward the hover height; the damping term is what stops
-		-- the car settling a few hundredths above its target.
-		self.falling = false
+		-- Proportional only, deliberately: the velocity is commanded through
+		-- LinearVelocity, so the body already moves exactly as asked, and a
+		-- derivative term feeds the previous command back in and oscillates.
 		self.fallSpeed = 0
 		local errorY = (hit.Position.Y + V.hoverHeight) - position.Y
 		verticalSpeed = math.clamp(errorY * V.hoverStiffness, -V.hoverMaxCorrection, V.hoverMaxCorrection)
 	else
 		-- Nothing underneath. Fall, rather than hover in place over the void.
-		self.falling = true
 		self.fallSpeed = math.max(self.fallSpeed - V.fallAcceleration * dt, -250)
 		verticalSpeed = self.fallSpeed
 	end
@@ -125,7 +124,6 @@ end
 function CarController:teleport(cframe)
 	self.speed = 0
 	self.fallSpeed = 0
-	self.falling = false
 	self.chassis.AssemblyLinearVelocity = Vector3.zero
 	self.chassis.AssemblyAngularVelocity = Vector3.zero
 	self.chassis.CFrame = cframe

@@ -90,7 +90,7 @@ function CheckpointService:onTouched(index, hit)
 	if index == 1 and self.callbacks.onLap then
 		self.callbacks.onLap(self.laps)
 	end
-	if self.callbacks.onProgress then
+	if not self.finished and self.callbacks.onProgress then
 		self.callbacks.onProgress(index, self.nextIndex)
 	end
 end

@@ -31,13 +31,17 @@ a sync.
 ## What works today
 
 Slice A: one hover car, a generated ring circuit, ordered checkpoints, lap
-counting, and a HUD. No weapons, no teams, one car on the grid.
+counting, a HUD, a finish state, and a six-second restart into the next race.
+No weapons, no teams, one car on the grid.
+
+Driving has only been verified with scripted seat input so far. Nobody has
+driven it from a keyboard in this place yet, so treat the feel as untested.
 
 ## Layout
 
 ```
 docs/            design and tuning reference
-src/shared/      Config — every balance number
+src/shared/      Config — balance numbers (part sizes live in CarFactory)
 src/server/      CarFactory, CarController, TrackBuilder, CheckpointService, Main
 src/client/      Main — HUD
 ```

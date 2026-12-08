@@ -38,6 +38,20 @@ Nothing gets built past a phase until the phase before it is signed off.
   tug of war. `CarService` now integrates the position and sets the CFrame each
   step — exact speed, no tipping, one config file to tune. The cost is that world
   geometry does not stop the car yet; a raycast collision response is owed.
+- **The car's nose is its local −Z.** `forwardFrom(h) = (sin h, 0, cos h)`,
+  `heading = atan2(d.X, d.Z)`, and the body is set with `CFrame.lookAt(pos, pos +
+  forward)` so the nose leads. The first build assumed +Z, which is why W drove the
+  car tail-first and A/D steered mirrored. Angle helpers live in the header of
+  `CarService`; do not flip them without re-measuring travel against the nose.
+- **Speed eases, it does not snap.** Throttle sets a target (`MaxSpeed` /
+  `ReverseSpeed`) and the car approaches it at `Acceleration`, coasts down at
+  `CoastDeceleration`, brakes at `BrakeDeceleration`, and steering fades in with
+  speed (`TurnSpeedFloor`) so a parked car cannot pivot on the spot.
+- **The driver sits sunk into the cabin.** `Model:ScaleTo` is a silent no-op on
+  the playtest avatar (R15, reports the new scale, parts never change), so the
+  seat is placed low (`DriverSeatY = 0.2`) instead: head and shoulders clear the
+  bodywork, legs pass through it. Scaling the car would not have helped — the
+  seat offset scales with it, so the proportions stay identical.
 - **Plain `Seat`, not `VehicleSeat`,** for both seats. A VehicleSeat runs its own
   vehicle controller and fights anything else that moves the car.
 - **Gunner faces backwards.** Damage hits the car, never the player.

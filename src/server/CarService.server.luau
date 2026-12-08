@@ -32,17 +32,27 @@ type Chassis = {
 	body: BasePart,
 	driverSeat: Seat,
 	heading: number,
+	speed: number,
 	inputs: { [Player]: Input },
 	lastPublished: number,
 }
 
--- The nose is the mesh's local +Z, so forward for a heading of 0 is world -Z.
+-- The nose turned out to be the mesh's local -Z (the first build drove the car
+-- tail-first, which the playtest caught). Forward for a heading of 0 is world +Z.
 local function forwardFrom(heading: number): Vector3
-	return Vector3.new(-math.sin(heading), 0, -math.cos(heading))
+	return Vector3.new(math.sin(heading), 0, math.cos(heading))
 end
 
 local function headingFrom(direction: Vector3): number
-	return math.atan2(-direction.X, -direction.Z)
+	return math.atan2(direction.X, direction.Z)
+end
+
+-- Moves a number toward a target by at most `step`, without overshooting.
+local function approach(current: number, target: number, step: number): number
+	if current < target then
+		return math.min(current + step, target)
+	end
+	return math.max(current - step, target)
 end
 
 -- Setup ---------------------------------------------------------------------
@@ -112,7 +122,12 @@ local function build(): Chassis?
 
 	local driverSeat = body.Parent and body.Parent:FindFirstChild("DriverSeat")
 	if not (driverSeat and driverSeat:IsA("Seat")) then
-		driverSeat = makeSeat(body.Parent :: Instance, body, "DriverSeat", CFrame.new(0, 2.1, 0.2))
+		driverSeat = makeSeat(
+			body.Parent :: Instance,
+			body,
+			"DriverSeat",
+			CFrame.new(0, CAR.DriverSeatY, CAR.DriverSeatZ)
+		)
 	end
 	local gunnerSeat = body.Parent and body.Parent:FindFirstChild("GunnerSeat")
 	if not (gunnerSeat and gunnerSeat:IsA("Seat")) then
@@ -128,7 +143,9 @@ local function build(): Chassis?
 		model = model,
 		body = body,
 		driverSeat = driverSeat :: Seat,
-		heading = headingFrom(body.CFrame.ZVector),
+		-- The nose is -Z_local, so the heading comes from the negated Z axis.
+		heading = headingFrom(-body.CFrame.ZVector),
+		speed = 0,
 		inputs = {},
 		lastPublished = 0,
 	}
@@ -208,16 +225,35 @@ local function step(delta: number)
 		steer = forcedSteer
 	end
 
-	chassis.heading -= steer * CAR.TurnRate * delta
+	-- Speed eases toward the throttle instead of snapping to it, which is what
+	-- "no acceleration" meant: the car used to jump straight to top speed.
+	local targetSpeed = throttle * (if throttle >= 0 then CAR.MaxSpeed else CAR.ReverseSpeed)
+	local current = chassis.speed
+	if targetSpeed == 0 then
+		current = approach(current, 0, CAR.CoastDeceleration * delta)
+	elseif current * targetSpeed < 0 then
+		-- Asked for the other direction while still rolling: brake, then pull away.
+		current = approach(current, 0, CAR.BrakeDeceleration * delta)
+	else
+		local rate = if math.abs(targetSpeed) > math.abs(current)
+			then CAR.Acceleration
+			else CAR.CoastDeceleration
+		current = approach(current, targetSpeed, rate * delta)
+	end
+	chassis.speed = current
+
+	-- Steering fades in with speed so a parked car does not pivot on the spot.
+	local pace = math.min(math.abs(current) / CAR.MaxSpeed, 1)
+	local turn = CAR.TurnSpeedFloor + (1 - CAR.TurnSpeedFloor) * pace
+	chassis.heading += steer * CAR.TurnRate * turn * delta
 
 	local forward = forwardFrom(chassis.heading)
-	local speed = if throttle >= 0 then CAR.MaxSpeed else CAR.ReverseSpeed
-	local moved = body.Position + forward * (throttle * speed * delta)
+	local moved = body.Position + forward * (current * delta)
 
-	-- lookAt aims -Z at the target, and the nose is the part's +Z, so aim backwards.
+	-- lookAt aims the part's -Z at the target, which is where the nose is.
 	body.CFrame = CFrame.lookAt(
 		Vector3.new(moved.X, rideHeight, moved.Z),
-		Vector3.new(moved.X, rideHeight, moved.Z) - forward
+		Vector3.new(moved.X, rideHeight, moved.Z) + forward
 	)
 
 	-- At 10 Hz, not every frame: a client reading this sees stale or dropped values
@@ -226,7 +262,7 @@ local function step(delta: number)
 	local now = os.clock()
 	if now - chassis.lastPublished >= 0.1 then
 		chassis.lastPublished = now
-		ReplicatedStorage:SetAttribute(SPEED_ATTR, math.abs(throttle) * speed * 3.6)
+		ReplicatedStorage:SetAttribute(SPEED_ATTR, math.abs(chassis.speed) * 3.6)
 	end
 end
 

@@ -43,10 +43,12 @@ function HudBinder.new(gui: ScreenGui): HudBinder
 	end
 
 	-- The generated ScreenGui draws full-bleed, which puts the DRIVER chip under
-	-- Roblox's top bar. Normalise both properties and apply the inset by hand in
-	-- _fit, so this does not depend on which of the two the engine honours.
+	-- Roblox's top bar. Apply the inset exactly once, by hand in _fit: with
+	-- IgnoreGuiInset left false, a client that honours it as well as ScreenInsets
+	-- shifts the whole HUD down by the top bar again and the bottom cards fall off
+	-- the screen, which is what the playtest report described.
 	gui.ScreenInsets = Enum.ScreenInsets.None
-	gui.IgnoreGuiInset = false
+	gui.IgnoreGuiInset = true
 
 	local self = setmetatable({ gui = gui, root = root, scale = scale, missing = {} }, HudBinder)
 	self:_fit()

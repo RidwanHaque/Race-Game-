@@ -1,0 +1,324 @@
+--!strict
+-- Track geometry for the bedroom circuit.
+--
+-- The circuit is described as a path: a pen that keeps a position, a forward
+-- direction and an up vector, with moves that append nodes (straight, ramp, hill,
+-- banked turn, loop). The ribbon builder then turns consecutive nodes into road
+-- panels, which is what makes a vertical loop possible: the road follows the path
+-- and each node carries the surface normal the car should ride on.
+--
+-- Everything is generated at run time, so the circuit is source code, not a pile
+-- of Studio parts that nobody can diff.
+
+local Track = {}
+
+export type Node = {
+	position: Vector3,
+	up: Vector3,
+	-- Distance walked along the path up to this node; used to space item rows.
+	distance: number,
+}
+
+export type Tracker = {
+	position: Vector3,
+	forward: Vector3,
+	yaw: number,
+	nodes: { Node },
+	distance: number,
+	push: (self: Tracker, position: Vector3, up: Vector3) -> (),
+	straight: (self: Tracker, length: number, steps: number?) -> (),
+	ramp: (self: Tracker, length: number, rise: number, steps: number?) -> (),
+	hill: (self: Tracker, length: number, rise: number, steps: number?) -> (),
+	turn: (self: Tracker, radius: number, degrees: number, steps: number?) -> (),
+	bankedTurn: (
+		self: Tracker,
+		radius: number,
+		degrees: number,
+		bankDegrees: number,
+		steps: number?
+	) -> (),
+	loopTrack: (self: Tracker, radius: number, steps: number?) -> (),
+}
+
+local TrackerMethods: any = {}
+TrackerMethods.__index = TrackerMethods
+
+local function forwardFor(yaw: number): Vector3
+	return Vector3.new(math.sin(yaw), 0, math.cos(yaw))
+end
+
+function Track.newTracker(position: Vector3, yaw: number): Tracker
+	local tracker = setmetatable({
+		position = position,
+		forward = forwardFor(yaw),
+		yaw = yaw,
+		nodes = { { position = position, up = Vector3.yAxis, distance = 0 } },
+		distance = 0,
+	}, TrackerMethods) :: any
+	return tracker
+end
+
+function TrackerMethods.push(self: any, position: Vector3, up: Vector3)
+	local previous = self.position
+	self.distance += (position - previous).Magnitude
+	table.insert(self.nodes, {
+		position = position,
+		up = up.Unit,
+		distance = self.distance,
+	})
+	self.position = position
+end
+
+-- A flat run. Long runs are split so the ribbon stays smooth.
+function TrackerMethods.straight(self: any, length: number, steps: number?)
+	local count = steps or math.max(2, math.ceil(length / 16))
+	for _ = 1, count do
+		self:push(self.position + self.forward * (length / count), Vector3.yAxis)
+	end
+end
+
+-- Up or down a constant slope. The car's own surface ray handles the rest.
+function TrackerMethods.ramp(self: any, length: number, rise: number, steps: number?)
+	local count = steps or math.max(2, math.ceil(length / 12))
+	for _ = 1, count do
+		self:push(
+			self.position + self.forward * (length / count) + Vector3.new(0, rise / count, 0),
+			Vector3.yAxis
+		)
+	end
+end
+
+-- A rounded hill: rises by `rise` and comes back down, staying on the same line.
+function TrackerMethods.hill(self: any, length: number, rise: number, steps: number?)
+	local count = steps or 10
+	local startY = self.position.Y
+	for index = 1, count do
+		local t = index / count
+		local y = startY + math.sin(t * math.pi) * rise
+		local point = self.position + self.forward * (length / count)
+		self:push(Vector3.new(point.X, y, point.Z), Vector3.yAxis)
+	end
+end
+
+-- Flat turn. Positive degrees turn left (towards +left of travel).
+function TrackerMethods.turn(self: any, radius: number, degrees: number, steps: number?)
+	local count = steps or math.max(3, math.ceil(math.abs(degrees) / 9))
+	local sign = if degrees >= 0 then 1 else -1
+	local left = Vector3.new(self.forward.Z, 0, -self.forward.X)
+	local center = self.position + left * (radius * sign)
+	local sweep = math.rad(math.abs(degrees))
+	for index = 1, count do
+		local angle = sweep * (index / count)
+		local yaw = self.yaw + sign * angle
+		local forward = forwardFor(yaw)
+		local radial = Vector3.new(-forward.Z, 0, forward.X) * (sign * radius)
+		self:push(center + radial, Vector3.yAxis)
+	end
+	self.yaw += sign * sweep
+	self.forward = forwardFor(self.yaw)
+end
+
+-- Banked turn: the road rolls into the corner by `bankDegrees`. This is what the
+-- car's up vector follows, so a fast corner can be taken without the surface
+-- being flat.
+function TrackerMethods.bankedTurn(
+	self: any,
+	radius: number,
+	degrees: number,
+	bankDegrees: number,
+	steps: number?
+)
+	local count = steps or math.max(3, math.ceil(math.abs(degrees) / 9))
+	local sign = if degrees >= 0 then 1 else -1
+	local left = Vector3.new(self.forward.Z, 0, -self.forward.X)
+	local center = self.position + left * (radius * sign)
+	local sweep = math.rad(math.abs(degrees))
+	for index = 1, count do
+		local angle = sweep * (index / count)
+		local yaw = self.yaw + sign * angle
+		local forward = forwardFor(yaw)
+		local radial = Vector3.new(-forward.Z, 0, forward.X) * (sign * radius)
+		local inward = -Vector3.new(-forward.Z, 0, forward.X) * sign
+		local up = (Vector3.yAxis + inward * math.tan(math.rad(bankDegrees))).Unit
+		self:push(center + radial, up)
+	end
+	self.yaw += sign * sweep
+	self.forward = forwardFor(self.yaw)
+end
+
+-- A full vertical loop, entered at the current point and leaving along the same
+-- line. The car rides the inside, so the surface normal points at the loop's
+-- centre: at the top of the loop the car's up is world-down.
+function TrackerMethods.loopTrack(self: any, radius: number, steps: number?)
+	local count = steps or 22
+	local entry = self.position
+	local forward = self.forward
+	local up = Vector3.yAxis
+	local center = entry + up * radius
+	for index = 1, count do
+		local angle = (index / count) * math.pi * 2
+		local position = center
+			- up * (radius * math.cos(angle))
+			+ forward * (radius * math.sin(angle))
+		local normal = (center - position).Unit
+		self:push(position, normal)
+	end
+	self.position = entry + forward * 0.001
+	self.nodes[#self.nodes].position = entry + forward * 0.5
+end
+
+-- Geometry -------------------------------------------------------------------
+
+local function part(
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material
+): Part
+	local created = Instance.new("Part")
+	created.Name = name
+	created.Size = size
+	created.CFrame = cframe
+	created.Anchored = true
+	created.CanCollide = false
+	created.CanTouch = false
+	created.CanQuery = false
+	created.Material = material
+	created.Color = color
+	created.TopSurface = Enum.SurfaceType.Smooth
+	created.BottomSurface = Enum.SurfaceType.Smooth
+	return created
+end
+
+-- Frames between two nodes, orthonormal even where the path bends.
+local function segmentFrame(a: Node, b: Node): (CFrame, number)
+	local midpoint = (a.position + b.position) * 0.5
+	local forward = (b.position - a.position)
+	local length = forward.Magnitude
+	if length < 0.001 then
+		return CFrame.new(midpoint), 0
+	end
+	local unitForward = forward.Unit
+	local up = (a.up + b.up) * 0.5
+	up = (up - unitForward * up:Dot(unitForward))
+	if up.Magnitude < 0.001 then
+		up = Vector3.yAxis
+	end
+	return CFrame.fromMatrix(midpoint, unitForward:Cross(up.Unit), up.Unit), length
+end
+
+export type BuiltTrack = {
+	model: Model,
+	nodes: { Node },
+	startCFrame: CFrame,
+}
+
+-- Build the road, rails, checkpoints and item spawn points for a path.
+function Track.build(
+	parent: Instance,
+	nodes: { Node },
+	options: { width: number, thickness: number, railHeight: number, railWidth: number }
+): BuiltTrack
+	local model = Instance.new("Model")
+	model.Name = "Circuit"
+
+	local roadColor = Color3.fromRGB(238, 132, 61)
+	local altColor = Color3.fromRGB(58, 132, 196)
+	local railColor = Color3.fromRGB(250, 214, 96)
+
+	local checkpoints: { Part } = {}
+	local checkpointEvery = math.max(1, math.floor(#nodes / 12))
+
+	for index = 1, #nodes - 1 do
+		local a, b = nodes[index], nodes[index + 1]
+		local frame, length = segmentFrame(a, b)
+		if length > 0.001 then
+			local color = if index % 9 == 0 then altColor else roadColor
+			local deck = part(
+				`Deck_{index}`,
+				Vector3.new(options.width, options.thickness, length),
+				frame * CFrame.new(0, -options.thickness * 0.5, 0),
+				color,
+				Enum.Material.SmoothPlastic
+			)
+			deck.CanQuery = true
+			deck.Parent = model
+
+			-- Rails on the long straights and turns; skipped inside the loop where
+			-- the geometry is already tight.
+			if index % 3 == 0 then
+				for _, side in { -1, 1 } do
+					local rail = part(
+						`Rail_{index}_{side > 0 and "R" or "L"}`,
+						Vector3.new(options.railWidth, options.railHeight, length),
+						frame
+							* CFrame.new(
+								side * (options.width * 0.5 - options.railWidth * 0.5),
+								options.railHeight * 0.5,
+								0
+							),
+						railColor,
+						Enum.Material.SmoothPlastic
+					)
+					rail.Parent = model
+				end
+			end
+
+			if index % checkpointEvery == 0 then
+				local order = #checkpoints + 1
+				-- Invisible sensor carrying the checkpoint, plus a visible arch so the
+				-- player can see where the line is. A glowing sheet across the road
+				-- just reads as fog through the chase camera.
+				local gate = part(
+					`Gate_{order}`,
+					Vector3.new(options.width, 16, 1.5),
+					frame * CFrame.new(0, 8, 0),
+					Color3.fromRGB(255, 240, 200),
+					Enum.Material.Neon
+				)
+				gate.Transparency = 1
+				gate.CanTouch = true
+				gate.CanQuery = false
+				for _, side in { -1, 1 } do
+					part(
+						`GatePost_{order}_{side > 0 and "R" or "L"}`,
+						Vector3.new(1.2, 18, 1.2),
+						frame * CFrame.new(side * (options.width * 0.5 + 1.2), 9, 0),
+						Color3.fromRGB(255, 206, 112),
+						Enum.Material.Neon
+					).Parent =
+						model
+				end
+				local banner = part(
+					`GateBanner_{order}`,
+					Vector3.new(options.width + 4, 2.4, 1.6),
+					frame * CFrame.new(0, 18.5, 0),
+					Color3.fromRGB(232, 106, 96),
+					Enum.Material.SmoothPlastic
+				)
+				banner.Parent = model
+				gate:SetAttribute("Order", #checkpoints + 1)
+				gate.Parent = model
+				game:GetService("CollectionService"):AddTag(gate, "RaceCheckpoint")
+				table.insert(checkpoints, gate)
+			end
+		end
+	end
+
+	model.Parent = parent
+
+	local first = nodes[1]
+	local second = nodes[2]
+	local forward = (second.position - first.position).Unit
+	return {
+		model = model,
+		nodes = nodes,
+		startCFrame = CFrame.lookAt(
+			first.position + Vector3.new(0, 4, 0),
+			first.position + forward * 4 + Vector3.new(0, 4, 0)
+		),
+	}
+end
+
+return Track

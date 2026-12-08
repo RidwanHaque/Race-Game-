@@ -49,6 +49,8 @@ local function applyRaceState()
 end
 
 local function applyPlayerState()
+	local item = player:GetAttribute("Item")
+	hud:setItem(if typeof(item) == "string" then item else nil)
 	hud:setLap(numberAttr(player, "Lap", 1), Config.Laps)
 	hud:setLapProgress(numberAttr(player, "LapProgress", 0))
 	hud:setPlace(numberAttr(player, "Place", 0), #Players:GetPlayers())
@@ -128,6 +130,28 @@ player.AttributeChanged:Connect(function()
 	applyPlayerState()
 end)
 ReplicatedStorage:GetAttributeChangedSignal(PHASE_ATTR):Connect(applyRaceState)
+
+-- E spends the collected item. The server decides whether that is allowed, so
+-- this only sends the request.
+local UserInputService = game:GetService("UserInputService")
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.KeyCode ~= Enum.KeyCode.E then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (humanoid and humanoid.SeatPart) then
+		return
+	end
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local useItem = remotes and remotes:FindFirstChild("UseItem")
+	if useItem and useItem:IsA("RemoteEvent") then
+		useItem:FireServer()
+	end
+end)
 
 -- One shared tick for the fast-moving readouts; state changes come from signals.
 local accumulated = 0

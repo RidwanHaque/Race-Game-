@@ -150,12 +150,60 @@ the shape, not the tuning.
 - Controls: **W/S** or up/down throttle, **A/D** or left/right steer. Input goes
   through one clamped remote (`ReplicatedStorage.Remotes.CarInput`) at 20 Hz; the
   server owns the motion and the client only sends intent.
-- 75 studs/s forward (270 km/h on the HUD), 28 reverse, 1.7 rad/s turn, hovering
-  3.2 studs above the ground under the car.
+- 75 studs/s forward (270 km/h on the HUD), 28 reverse, 2.7 rad/s turn. The belly
+  sits `HoverClearance = 0.12` above the road it is on, measured from the hull's own
+  half-height — measured in Studio as 0.12 studs (it used to be 0.53, which read as
+  floating).
+- The car rides the surface: **up** is state, not a constant. A ray cast along the
+  car's own up finds the road, the nose is carried around by the same rotation that
+  carries up, so the same code climbs ramps, banks and the vertical loop (inside the
+  loop, up points at the loop's centre). The ray filter must exclude characters:
+  the driver is welded into the seat, and without that the car rides its passenger.
 - Two seats: driver forward, gunner backwards. Only the driver seat is wired.
 - Debug: set the `ReplicatedStorage` attribute `CarDebugThrottle` (and
   `CarDebugSteer`) to a number to drive the car from the server without a
   keyboard. Unset them to hand control back.
+
+## The bedroom circuit
+
+- The map is generated at run time (`src/server/RoomBuilder.luau`,
+  `src/server/TrackBuilder.luau`, `src/server/World.server.luau`): a 520 × 520 stud
+  child's bedroom, the car is a 15 stud toy, the teddy is 150 studs tall.
+- Room: floor, four walls, window with sky, bed + pillows + blanket, teddy sitting on
+  the bed, desk with lamp and monitor, bookshelf, toy chest, rug, giant toy car, toy
+  blocks, marbles, and the lobby stage on the floor at the foot of the room.
+- Circuit: closed ribbon, `Deck_N` parts in path order. Ramp up 24, long hill 34, a
+  banked 90° turn at each corner, and a full vertical loop (radius 24, 45 studs tall)
+  on the right straight. 13 checkpoint arches, then back to the start line.
+- The design is authored at full size and scaled by `FOOTPRINT_SCALE = 0.8` in
+  `World.server.luau`, so it fits inside the ring the furniture leaves free.
+- Items: 52 crates in rows of four along the track, tagged `RaceItem`, respawning
+  after `ItemLifetime`. Kinds alternate Bolt / Boost / Shield.
+- Map vote changes the circuit variant (mirror X, or swap X/Z) **and** the lighting
+  (`Config.Maps`: Saturday Morning, Rainy Afternoon, After Bedtime).
+
+## Items
+
+- Pickup is server-side proximity against the hull's box, not `Touched`: a `Touched`
+  event does not fire reliably for an anchored, non-collidable hull.
+- `ReplicatedStorage.Remotes.UseItem` (E) — the server checks the sender is in the
+  car, and that the gunner is the one spending it when a gunner is seated.
+- Boost multiplies the car's target speed for 2.5 s (`BoostUntil`). Bolt fires a
+  visible projectile. Shield puts a ForceField bubble on the car for 6 s.
+
+## Lobby flow
+
+- `Lobby.server.luau` is the state machine: `Lobby` → `Vote` (20 s) → `CarSelect`
+  (16 s) → `Race`. Everything is published as attributes (`GamePhase`, `PhaseEndsAt`,
+  `VoteCountN`, per-player `Vote`, `CarPreset`) so any client can render it.
+- `LobbyClient.client.luau` draws it natively (dark backdrop, cream card, teal header,
+  colour chips per map/car). Play / vote / pick are requests on
+  `Remotes.LobbyAction`; the server decides.
+- Race start is gated on `ReplicatedStorage.RaceArmed`, which only the lobby sets, so
+  a race can never start while people are still voting.
+- Checkpoints resolve the *driver* of the car that crossed (the car is not a
+  character), and are also polled at 10 Hz because `Touched` is unreliable for the
+  hull.
 
 ## Parked (do later, don't lose)
 

@@ -143,6 +143,29 @@ local function ensureDebugTrack()
 	end
 end
 
+-- Who made this crossing? The racer is a car, not a character, so a hit on the car
+-- resolves through its driver seat: the driver is the one earning the checkpoint.
+local function playerFromHit(hit: BasePart): Player?
+	local model: Instance? = hit:FindFirstAncestorOfClass("Model")
+	while model do
+		local character = Players:GetPlayerFromCharacter(model)
+		if character then
+			return character
+		end
+		local seat = model:FindFirstChild("DriverSeat")
+		if seat and seat:IsA("Seat") then
+			local occupant = seat.Occupant
+			local body = occupant and occupant.Parent
+			local driver = body and Players:GetPlayerFromCharacter(body)
+			if driver then
+				return driver
+			end
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return nil
+end
+
 local function onGateTouched(gate: BasePart, hit: BasePart)
 	if state:get() ~= "Racing" then
 		return
@@ -151,9 +174,8 @@ local function onGateTouched(gate: BasePart, hit: BasePart)
 	if not order then
 		return
 	end
-	local model = hit:FindFirstAncestorOfClass("Model")
-	while model do
-		local player = Players:GetPlayerFromCharacter(model)
+	do
+		local player = playerFromHit(hit)
 		if player then
 			local entry = progress[player]
 			if entry then
@@ -179,7 +201,6 @@ local function onGateTouched(gate: BasePart, hit: BasePart)
 			end
 			return
 		end
-		model = model:FindFirstAncestorOfClass("Model")
 	end
 end
 
@@ -191,6 +212,38 @@ local function wireGate(gate: Instance)
 		onGateTouched(gate, hit)
 	end)
 end
+
+local function carBody(): BasePart?
+	local cars = Workspace:FindFirstChild("Cars")
+	local model = cars and cars:FindFirstChild("HexTechCar")
+	return if model then model:FindFirstChildWhichIsA("MeshPart", true) else nil
+end
+
+-- Touched does not fire reliably for an anchored, non-collidable hull, so the gates
+-- are also polled. The order check and the per-checkpoint cooldown in
+-- Checkpoints.touch mean this cannot double-count a crossing.
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		if state:get() == "Racing" then
+			local body = carBody()
+			if body then
+				for _, gate in CollectionService:GetTagged(TAG) do
+					if gate:IsA("BasePart") and gate.Parent then
+						local offset = gate.CFrame:PointToObjectSpace(body.Position)
+						if
+							math.abs(offset.X) < gate.Size.X * 0.5
+							and math.abs(offset.Y) < 12
+							and math.abs(offset.Z) < 5
+						then
+							onGateTouched(gate, body)
+						end
+					end
+				end
+			end
+		end
+	end
+end)
 
 -- Race loop -----------------------------------------------------------------
 
@@ -205,6 +258,11 @@ local function runRaceLoop()
 
 		while #activePlayers() < Config.MinPlayers do
 			task.wait(0.5)
+		end
+		-- The lobby owns when a race may begin: without this the countdown would
+		-- start while everybody is still in the lobby voting on a map.
+		while ReplicatedStorage:GetAttribute("RaceArmed") ~= true do
+			task.wait(0.25)
 		end
 		task.wait(1)
 

@@ -20,8 +20,11 @@ local CAR_NAME = "HexTechCar"
 -- retreats as the car accelerates reads as "too far away" at top speed. The
 -- offsets are a fraction of the car's own length, so the framing does not depend
 -- on how large the imported mesh happens to be.
-local CHASE_DISTANCE = 0.85
-local CHASE_HEIGHT = 0.45
+-- At toy scale the car is 15 studs long, so a chase camera one car-length back is
+-- practically inside the boot. These are multiples of the car's length: far enough
+-- to read the road ahead, high enough to see over the ramps.
+local CHASE_DISTANCE = 1.7
+local CHASE_HEIGHT = 0.85
 local LOOK_AHEAD = 13
 local LOOK_HEIGHT = 2.6
 -- The smoothing alone would trail a 75 stud/s car by roughly speed/response

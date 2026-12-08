@@ -13,9 +13,9 @@ local Config = {
 	CheckpointCooldownSeconds = 1.5,
 	RankRefreshSeconds = 0.5,
 
-	-- Placeholder world: spawns a ring of gates so lap logic is testable before
-	-- the real track exists. Turn off once a tagged track is in Workspace.
-	DebugTrack = true,
+	-- The placeholder ring is gone now that a real circuit exists. Kept as a flag
+	-- so a bare place can still be tested without the world builder.
+	DebugTrack = false,
 	DebugGateCount = 4,
 	DebugGateRadius = 40,
 
@@ -35,19 +35,116 @@ local Config = {
 		GripRate = 4.8,
 		HandbrakeGripRate = 2.2,
 		HandbrakeSteerBoost = 1.15,
-		HoverHeight = 3.2,
-		-- Driver sits front-left, where a driver sits in a left-hand-drive car. Local
-		-- -Z is the nose and local -X is the driver's left. Sunk low because
-		-- Model:ScaleTo is a no-op on this rig, so the avatar cannot be shrunk.
-		DriverSeatX = -1.05,
+		-- Gap between the underside of the hull and whatever it is riding over.
+		-- The hull's own half-height is measured at run time, so this is the only
+		-- number that decides whether the car looks like it is floating.
+		HoverClearance = 0.12,
+		-- How fast the car's up vector follows the surface it is riding. Fast enough
+		-- for a loop, slow enough not to snap on a seam.
+		SurfaceFollow = 10,
+		-- Shorter than this and the car is airborne; it keeps its line and drops.
+		GroundReach = 26,
+		-- Driver sits front-left, on the model's own cushion.
 		-- Below the cushion's surface: in first person the eye line has to clear the
-		-- bodywork and the windscreen frame, which the avatar's shoulder height sat
-		-- above.
+		-- bodywork and the windscreen frame.
+		DriverSeatX = -1.05,
 		DriverSeatY = -0.75,
 		DriverSeatZ = -0.15,
-		-- How long a control input stays live after the packet that carried it.
-		-- Stops a lost release packet from leaving the throttle stuck on.
+		-- Full-size avatar in a toy-scale car: the seat is sunk rather than the car
+		-- inflated.
 		InputDecaySeconds = 0.3,
+	},
+
+	-- The bedroom is modelled at 1 stud = 1 cm, so a 4 m room is 400 studs across
+	-- and the toy car reads as a 15 cm toy.
+	Bedroom = {
+		FloorWidth = 520,
+		FloorDepth = 520,
+		WallHeight = 260,
+		WallThickness = 8,
+		-- Where the room's contents sit, as fractions of the floor.
+		DoorwaySide = -1,
+	},
+
+	Track = {
+		Width = 30,
+		Thickness = 2,
+		-- Surface offset above the ribbon point, so the road top is where the
+		-- centreline says it is.
+		RailHeight = 3.2,
+		RailWidth = 1.2,
+		-- Item rows: one row every ItemRowSpacing studs of track, items across it.
+		ItemRowSpacing = 110,
+		ItemsPerRow = 4,
+		ItemLifetime = 12,
+	},
+
+	Lobby = {
+		-- The lounge sits on the desk, above the track, looking down at it.
+		SpawnOffset = Vector3.new(0, 3, 190),
+	},
+
+	-- Map vote options. Each one re-lights the same room, so a vote is visible
+	-- immediately without a second place.
+	Maps = {
+		{
+			id = "Morning",
+			name = "SATURDAY MORNING",
+			blurb = "Sun through the window, toys everywhere.",
+			ambient = Color3.fromRGB(120, 110, 120),
+			clock = 10.5,
+			sky = Color3.fromRGB(140, 190, 235),
+			fog = 1200,
+		},
+		{
+			id = "Rainy",
+			name = "RAINY AFTERNOON",
+			blurb = "Grey light, lamps on, track lit up.",
+			ambient = Color3.fromRGB(84, 88, 104),
+			clock = 16.5,
+			sky = Color3.fromRGB(96, 106, 122),
+			fog = 700,
+		},
+		{
+			id = "Bedtime",
+			name = "AFTER BEDTIME",
+			blurb = "Fairy lights and a night light glow.",
+			ambient = Color3.fromRGB(52, 48, 74),
+			clock = 22.0,
+			sky = Color3.fromRGB(28, 30, 52),
+			fog = 520,
+		},
+	},
+
+	-- Car select. The three presets retune the one car the place has.
+	Cars = {
+		{
+			id = "HexTech",
+			name = "HEXTECH",
+			blurb = "Balanced. The benchmark.",
+			maxSpeed = 1.0,
+			acceleration = 1.0,
+			grip = 1.0,
+			turn = 1.0,
+		},
+		{
+			id = "Bruiser",
+			name = "BRUISER",
+			blurb = "Heavy and quick off the line.",
+			maxSpeed = 0.92,
+			acceleration = 1.3,
+			grip = 1.2,
+			turn = 0.95,
+		},
+		{
+			id = "Wisp",
+			name = "WISP",
+			blurb = "Fast and loose. Easy to slide.",
+			maxSpeed = 1.12,
+			acceleration = 0.9,
+			grip = 0.78,
+			turn = 1.15,
+		},
 	},
 }
 

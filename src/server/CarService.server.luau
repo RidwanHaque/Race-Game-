@@ -1,16 +1,13 @@
 --!strict
 -- The hover car. The server integrates its position and sets its CFrame each step.
 --
--- This started on a LinearVelocity + AlignOrientation chassis, which is the right
--- pattern for an empty part and measured exactly 75 studs/s on one. With a player
--- welded into the assembly it fell apart: the seated Humanoid's replicated CFrame
--- won the tug of war, so the car crept at a fraction of its target speed, jittered,
--- and read near-zero velocity. Setting the CFrame directly has no such fight and
--- is exactly reproducible.
+-- The car is not welded to the floor: it rides whatever surface is under it. Up
+-- is a state, not a constant, which is what lets the same code drive up a ramp,
+-- over a hill and around a vertical loop — on the inside of the loop the car's up
+-- points at the loop's centre, so "down" is world-up and the ray still finds road.
 --
--- The trade is that world geometry does not stop the car yet, and the gates are
--- pass-through anyway. Collision response belongs in a raycast when the circuit
--- exists; until then this is the honest shape of the thing.
+-- The hover height is measured from the hull's own half-height, not guessed, so
+-- the belly sits `HoverClearance` above the road instead of floating.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,34 +20,36 @@ local CAR = Config.Car
 
 local CAR_NAME = "HexTechCar"
 local PHASE_ATTR = "RacePhase"
+local SPEED_ATTR = "CarSpeed"
 -- Longest step the car integrates; anything longer is a hitch, not time to drive.
 local MAX_STEP_SECONDS = 1 / 20
-local SPEED_ATTR = "CarSpeed"
 
 type Input = { throttle: number, steer: number, handbrake: boolean, at: number }
+
+type Tune = { maxSpeed: number, acceleration: number, turn: number, grip: number }
 
 type Chassis = {
 	model: Model,
 	body: BasePart,
 	driverSeat: Seat,
-	heading: number,
-	-- Horizontal velocity, in studs/s. Kept separate from the heading so the car
+	-- The nose, in 3D. A yaw angle cannot point up a vertical loop; this can, and it
+	-- is carried around by the same rotation that carries `up` over the road.
+	forward: Vector3,
+	-- Horizontal-ish velocity in studs/s. Kept separate from the heading so the car
 	-- can slide: the nose points where it is steered, the car goes where it is
 	-- already going until grip pulls the two together. That difference is drift.
 	velocity: Vector3,
+	-- The surface normal the car is riding. Rotates with ramps, banks and loops.
+	up: Vector3,
+	-- Half the hull's thickness, measured once from the mesh.
+	halfHeight: number,
 	inputs: { [Player]: Input },
 	lastPublished: number,
+	-- Reused ray filter: the car and every character. Without the characters the
+	-- ray hits the driver's own arm (they are welded to the seat) and the car rides
+	-- its passenger instead of the road.
+	filter: { Instance },
 }
-
--- The nose turned out to be the mesh's local -Z (the first build drove the car
--- tail-first, which the playtest caught). Forward for a heading of 0 is world +Z.
-local function forwardFrom(heading: number): Vector3
-	return Vector3.new(math.sin(heading), 0, math.cos(heading))
-end
-
-local function headingFrom(direction: Vector3): number
-	return math.atan2(direction.X, direction.Z)
-end
 
 -- Moves a number toward a target by at most `step`, without overshooting.
 local function approach(current: number, target: number, step: number): number
@@ -121,38 +120,40 @@ local function build(): Chassis?
 		end
 	end
 
+	-- Anchored: the server owns the CFrame outright. Physics must not also move it,
+	-- or the seat weld fights the motion.
 	body.Anchored = true
-	body.CanCollide = true
+	body.CanCollide = false
 	model.PrimaryPart = body
 
-	local driverSeat = body.Parent and body.Parent:FindFirstChild("DriverSeat")
+	local driverSeat = model:FindFirstChild("DriverSeat")
 	if not (driverSeat and driverSeat:IsA("Seat")) then
 		driverSeat = makeSeat(
-			body.Parent :: Instance,
+			model,
 			body,
 			"DriverSeat",
 			CFrame.new(CAR.DriverSeatX, CAR.DriverSeatY, CAR.DriverSeatZ)
 		)
 	end
-	local gunnerSeat = body.Parent and body.Parent:FindFirstChild("GunnerSeat")
+	local gunnerSeat = model:FindFirstChild("GunnerSeat")
 	if not (gunnerSeat and gunnerSeat:IsA("Seat")) then
-		makeSeat(
-			body.Parent :: Instance,
-			body,
-			"GunnerSeat",
-			CFrame.new(0, 2.3, 4.2) * CFrame.Angles(0, math.pi, 0)
-		)
+		makeSeat(model, body, "GunnerSeat", CFrame.new(0, 2.3, 4.2) * CFrame.Angles(0, math.pi, 0))
 	end
 
 	return {
 		model = model,
 		body = body,
 		driverSeat = driverSeat :: Seat,
-		-- The nose is -Z_local, so the heading comes from the negated Z axis.
-		heading = headingFrom(-body.CFrame.ZVector),
+		-- The nose is -Z_local, so the nose vector is the negated Z axis.
+		forward = -body.CFrame.ZVector,
 		velocity = Vector3.zero,
+		up = body.CFrame.YVector,
+		-- Measured, not assumed: this is the number that decides whether the car
+		-- looks like it is hovering above the road.
+		halfHeight = body.Size.Y * 0.5,
 		inputs = {},
 		lastPublished = 0,
+		filter = { model },
 	}
 end
 
@@ -160,6 +161,48 @@ end
 
 local car: Chassis? = nil
 local remote = ensureRemote()
+
+-- "Put the car here" for the world script: the body's CFrame is only one half of
+-- the car's state, and the heading is the other. A bare PivotTo would leave the
+-- car pointing (and driving) wherever it was aimed before the track was rebuilt.
+local resetEvent: BindableEvent? = nil
+do
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if not remotes then
+		remotes = Instance.new("Folder")
+		remotes.Name = "Remotes"
+		remotes.Parent = ReplicatedStorage
+	end
+	local existing = remotes:FindFirstChild("CarReset")
+	if existing and existing:IsA("BindableEvent") then
+		resetEvent = existing
+	else
+		local created = Instance.new("BindableEvent")
+		created.Name = "CarReset"
+		created.Parent = remotes
+		resetEvent = created
+	end
+end
+
+local function placeAt(cframe: CFrame)
+	local chassis = car
+	if not chassis then
+		return
+	end
+	chassis.model:PivotTo(cframe)
+	chassis.forward = -cframe.ZVector
+	chassis.up = cframe.YVector
+	chassis.velocity = Vector3.zero
+	table.clear(chassis.inputs)
+end
+
+if resetEvent then
+	(resetEvent :: BindableEvent).Event:Connect(function(cframe: unknown)
+		if typeof(cframe) == "CFrame" then
+			placeAt(cframe)
+		end
+	end)
+end
 
 remote.OnServerEvent:Connect(
 	function(player: Player, throttle: unknown, steer: unknown, handbrake: unknown)
@@ -188,28 +231,6 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	end
 end)
 
--- R publishes diagnostic attributes so a playtest can be measured without a
--- script in the player: FrameDt is the largest physics step seen recently (a big
--- spike means the server is hitching, which the car shows as judder), and
--- NetRTTSeconds is the player's round trip to this server (which the camera
--- shows as trailing).
-local lastStepSeen = 0
-local function publishDiagnostics()
-	local now = os.clock()
-	local dt = if lastStepSeen > 0 then now - lastStepSeen else 0
-	lastStepSeen = now
-	local previous = ReplicatedStorage:GetAttribute("FrameDt")
-	local worst = if typeof(previous) == "number" then math.max(previous * 0.85, dt) else dt
-	ReplicatedStorage:SetAttribute("FrameDt", worst)
-end
-
-RunService.Heartbeat:Connect(function()
-	local previous = ReplicatedStorage:GetAttribute("FrameDt")
-	if typeof(previous) == "number" and previous > 0.05 then
-		warn(string.format("CarService: physics step spiked to %.0f ms", previous * 1000))
-	end
-end)
-
 local function readInputs(chassis: Chassis): (number, number, boolean)
 	local now = os.clock()
 	local throttle, steer, handbrake = 0, 0, false
@@ -225,6 +246,29 @@ local function readInputs(chassis: Chassis): (number, number, boolean)
 		return 0, 0, false
 	end
 	return throttle, steer, handbrake
+end
+
+-- The driver's car-select choice retunes this one car.
+local function tuneFor(chassis: Chassis): Tune
+	local tune: Tune = { maxSpeed = 1, acceleration = 1, turn = 1, grip = 1 }
+	local occupant = chassis.driverSeat.Occupant
+	local character = if occupant then occupant.Parent else nil
+	local player = character and Players:GetPlayerFromCharacter(character)
+	local presetId = player and player:GetAttribute("CarPreset")
+	if typeof(presetId) ~= "string" then
+		return tune
+	end
+	for _, preset in Config.Cars do
+		if preset.id == presetId then
+			return {
+				maxSpeed = preset.maxSpeed,
+				acceleration = preset.acceleration,
+				turn = preset.turn,
+				grip = preset.grip,
+			}
+		end
+	end
+	return tune
 end
 
 -- Motion --------------------------------------------------------------------
@@ -245,14 +289,11 @@ local function step(delta: number)
 	-- and the car simply takes the next steps to catch up.
 	local stepSeconds = math.min(delta, MAX_STEP_SECONDS)
 
-	rayParams.FilterDescendantsInstances = { chassis.model }
-	local ground = Workspace:Raycast(body.Position, Vector3.new(0, -40, 0), rayParams)
-	local rideHeight = if ground then ground.Position.Y + CAR.HoverHeight else body.Position.Y
-
 	local throttle, steer, handbrake = readInputs(chassis)
+	local tune = tuneFor(chassis)
 
 	-- Debug override: drive the car without a keyboard, so motion can be measured
-	-- and playtested from the server. Off unless the attribute is set to a number.
+	-- and playtested from the server. Off unless the attribute is set.
 	local forcedThrottle = ReplicatedStorage:GetAttribute("CarDebugThrottle")
 	local forcedSteer = ReplicatedStorage:GetAttribute("CarDebugSteer")
 	local forcedHandbrake = ReplicatedStorage:GetAttribute("CarDebugHandbrake")
@@ -266,22 +307,91 @@ local function step(delta: number)
 		handbrake = forcedHandbrake
 	end
 
+	-- Where this step wants the car to be. The ground probe has to start there, not
+	-- at the current position, or every step snaps the car back under where it
+	-- already was and it never moves.
+	local moved = body.Position + chassis.velocity * stepSeconds
+
+	-- Surface. The ray follows the car's own up, so it finds the road under an
+	-- inverted car inside the loop. It starts a little above the target point and
+	-- reaches down past it, which keeps it outside the road when the road rises.
+	-- The car and every character: the driver is welded into the seat, so without
+	-- this the ray finds their arm and the car rides its passenger.
+	local filter = chassis.filter
+	table.clear(filter)
+	filter[1] = chassis.model
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		if character then
+			filter[#filter + 1] = character
+		end
+	end
+	rayParams.FilterDescendantsInstances = filter
+	local reach = body.Size.Y + CAR.GroundReach
+	local probe = moved + chassis.up * (chassis.halfHeight + 8)
+	local ground = Workspace:Raycast(probe, -chassis.up * reach, rayParams)
+	if ground then
+		-- Inside the loop the ray can graze the side face of a ribbon segment. That
+		-- face's normal points across the track, and following it snaps the car
+		-- sideways and stalls it on the loop, so only a surface roughly under the
+		-- car counts as road.
+		local facing = ground.Normal:Dot(chassis.up)
+		if facing < 0.35 then
+			ground = nil
+		end
+	end
+	local targetUp = if ground then ground.Normal else chassis.up
+	local upAlpha = 1 - math.exp(-CAR.SurfaceFollow * stepSeconds)
+
+	-- Carry the car's frame around the road. The rotation that turns `up` toward
+	-- the new surface normal is applied to the nose too, which is what takes the car
+	-- up the inside of the loop instead of leaving it pointing at a wall.
+	local bendAxis = chassis.up:Cross(targetUp)
+	if bendAxis.Magnitude > 1e-5 then
+		local bendAngle = math.acos(math.clamp(chassis.up:Dot(targetUp), -1, 1)) * upAlpha
+		local bend = CFrame.fromAxisAngle(bendAxis.Unit, bendAngle)
+		chassis.forward = bend * chassis.forward
+		chassis.up = (bend * chassis.up).Unit
+	else
+		chassis.up = targetUp
+	end
+
 	-- Steering fades in with speed so a parked car does not pivot on the spot,
 	-- and the handbrake sharpens the lock so a slide can be held.
-	local pace = math.min(chassis.velocity.Magnitude / CAR.MaxSpeed, 1)
+	local pace = math.min(chassis.velocity.Magnitude / (CAR.MaxSpeed * tune.maxSpeed), 1)
 	local turn = CAR.TurnSpeedFloor + (1 - CAR.TurnSpeedFloor) * pace
 	if handbrake then
 		turn *= CAR.HandbrakeSteerBoost
 	end
-	chassis.heading += steer * CAR.TurnRate * turn * stepSeconds
+	local steerAngle = steer * CAR.TurnRate * tune.turn * turn * stepSeconds
+	if math.abs(steerAngle) > 1e-6 then
+		chassis.forward = (CFrame.fromAxisAngle(chassis.up, steerAngle) * chassis.forward).Unit
+	end
 
-	local forward = forwardFrom(chassis.heading)
+	-- Keep the nose in the surface's plane.
+	local forward = chassis.forward - chassis.up * chassis.forward:Dot(chassis.up)
+	if forward.Magnitude < 1e-3 then
+		forward = chassis.up:Cross(Vector3.xAxis)
+		if forward.Magnitude < 1e-3 then
+			forward = chassis.up:Cross(Vector3.zAxis)
+		end
+	end
+	forward = forward.Unit
+	chassis.forward = forward
+
 	local forwardSpeed = chassis.velocity:Dot(forward)
 	local lateral = chassis.velocity - forward * forwardSpeed
 
-	-- Speed eases toward the throttle instead of snapping to it, which is what
-	-- "no acceleration" meant: the car used to jump straight to top speed.
-	local targetSpeed = throttle * (if throttle >= 0 then CAR.MaxSpeed else CAR.ReverseSpeed)
+	-- A collected Boost multiplies the target speed for a couple of seconds. It is
+	-- published by the item service on a clock every server shares.
+	local boostUntil = ReplicatedStorage:GetAttribute("BoostUntil")
+	local boosting = typeof(boostUntil) == "number" and os.clock() < boostUntil
+
+	-- Speed eases toward the throttle instead of snapping to it.
+	local topSpeed = CAR.MaxSpeed * tune.maxSpeed * (if boosting then 1.7 else 1)
+	local targetSpeed = throttle
+		* (if throttle >= 0 then topSpeed else CAR.ReverseSpeed)
+		* tune.maxSpeed
 	if targetSpeed == 0 then
 		forwardSpeed = approach(forwardSpeed, 0, CAR.CoastDeceleration * stepSeconds)
 	elseif forwardSpeed * targetSpeed < 0 then
@@ -289,24 +399,28 @@ local function step(delta: number)
 		forwardSpeed = approach(forwardSpeed, 0, CAR.BrakeDeceleration * stepSeconds)
 	else
 		local rate = if math.abs(targetSpeed) > math.abs(forwardSpeed)
-			then CAR.Acceleration
+			then CAR.Acceleration * tune.acceleration
 			else CAR.CoastDeceleration
 		forwardSpeed = approach(forwardSpeed, targetSpeed, rate * stepSeconds)
 	end
 
 	-- Grip pulls the sideways part of the travel back onto the nose. Weaker grip
 	-- (handbrake) means the car keeps sliding where it was already pointed.
-	local grip = if handbrake then CAR.HandbrakeGripRate else CAR.GripRate
+	local grip = (if handbrake then CAR.HandbrakeGripRate else CAR.GripRate) * tune.grip
 	lateral *= math.exp(-grip * stepSeconds)
 
 	chassis.velocity = forward * forwardSpeed + lateral
-	local moved = body.Position + chassis.velocity * stepSeconds
+	moved = body.Position + chassis.velocity * stepSeconds
 
-	-- lookAt aims the part's -Z at the target, which is where the nose is.
-	body.CFrame = CFrame.lookAt(
-		Vector3.new(moved.X, rideHeight, moved.Z),
-		Vector3.new(moved.X, rideHeight, moved.Z) + forward
-	)
+	if ground then
+		-- Ride the surface: belly `HoverClearance` above the road, along its normal.
+		local ridePosition = ground.Position + targetUp * (chassis.halfHeight + CAR.HoverClearance)
+		body.CFrame = CFrame.lookAt(ridePosition, ridePosition + forward, chassis.up)
+	else
+		-- Airborne: keep the line and fall.
+		chassis.velocity += Vector3.new(0, -220 * stepSeconds, 0)
+		body.CFrame = CFrame.lookAt(moved, moved + forward, chassis.up)
+	end
 
 	-- At 10 Hz, not every frame: a client reading this sees stale or dropped values
 	-- when it is rewritten 60 times a second, which showed up as a gauge flickering
@@ -316,62 +430,35 @@ local function step(delta: number)
 		chassis.lastPublished = now
 		ReplicatedStorage:SetAttribute(SPEED_ATTR, chassis.velocity.Magnitude * 3.6)
 	end
-	publishDiagnostics()
-end
-
-Players.PlayerAdded:Connect(function(player)
-	player:SetAttribute("NetRTTSeconds", 0)
-	for _ = 1, 20 do
-		task.wait(1)
-		if not player.Parent then
-			return
-		end
-		local ok, seconds = pcall(function()
-			return player:GetNetworkPing()
-		end)
-		if ok and typeof(seconds) == "number" then
-			player:SetAttribute("NetRTTSeconds", seconds)
-		end
-	end
-end)
-
--- Seating -------------------------------------------------------------------
-
-local function seatPlayer(character: Model)
-	local chassis = car
-	if not chassis then
-		return
-	end
-	local humanoid = character:WaitForChild("Humanoid", 10)
-	if not (humanoid and humanoid:IsA("Humanoid")) then
-		return
-	end
-	-- Let the character come out of the spawn before pulling them into the seat,
-	-- otherwise the spawn placement fights the sit.
-	task.wait(0.2)
-	if humanoid.SeatPart == nil and character.Parent then
-		chassis.driverSeat:Sit(humanoid)
-	end
 end
 
 -- Start up ------------------------------------------------------------------
+-- Seating is the lobby's job: a player walks around the lobby until the race
+-- starts, and only then is put in a seat. Seating here as well would pull them
+-- into the car the moment the room loads, which is not a lobby.
 
 car = build()
 
 if car then
 	RunService.Heartbeat:Connect(step)
-
-	Players.PlayerAdded:Connect(function(player)
-		player.CharacterAdded:Connect(function(character)
-			seatPlayer(character)
-		end)
-	end)
-	for _, player in Players:GetPlayers() do
-		if player.Character then
-			task.spawn(seatPlayer, player.Character)
+	-- The world may have moved the car onto the start line before this script ran,
+	-- so take the heading from wherever it actually is.
+	local function syncToBody()
+		local chassis = car
+		if chassis and chassis.velocity.Magnitude < 0.5 then
+			chassis.forward = -chassis.body.CFrame.ZVector
+			chassis.up = chassis.body.CFrame.YVector
 		end
-		player.CharacterAdded:Connect(function(character)
-			seatPlayer(character)
+	end
+	if ReplicatedStorage:GetAttribute("TrackReady") == true then
+		syncToBody()
+	else
+		local connection: RBXScriptConnection? = nil
+		connection = ReplicatedStorage:GetAttributeChangedSignal("TrackReady"):Connect(function()
+			syncToBody()
+			if connection then
+				connection:Disconnect()
+			end
 		end)
 	end
 end

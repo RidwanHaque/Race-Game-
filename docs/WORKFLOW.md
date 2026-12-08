@@ -15,9 +15,22 @@ here, and what was deliberately left out. Reviewed 8 December 2026.
 | Studio bridge | **Roblox Studio MCP** (built in) | Reads and edits the DataModel, runs Luau in Edit/Server/Client, playtests, reads the console, captures the viewport. The only way to verify a change actually works. |
 | Agent skills | **studio `rbx-*` + `.agents/skills/`** | Current engine guidance. See below. |
 
-Static gates run with `./scripts/check.sh`. They catch syntax, lint and build
-breakage; they cannot catch "the car drives badly" or "it looks wrong". Only a
-playtest and a screenshot do that.
+## The four gates
+
+`./scripts/check.sh` is the only place this list lives. In order:
+
+1. **Format** — `stylua --check src`.
+2. **Lint** — `selene src`, `std = "roblox"`, warnings are failures.
+3. **Build** — `rojo build default.project.json -o build/race.rbxlx`.
+4. **Types** — `luau-lsp analyze` against a Rojo sourcemap and the pinned
+   Roblox definitions. The analyzer applies strict checking itself; `.luaurc`
+   records the same mode so editors and the CLI agree. Reports the number of
+   diagnostics so a run that prints problems never reads as "passed". Vacuous
+   (and said so) while `src/` has no Luau.
+
+The same script runs in CI (`.github/workflows/ci.yml`). Between them they catch
+syntax, lint, type and build breakage; they cannot catch "the car drives badly"
+or "it looks wrong". Only a playtest and a screenshot do that.
 
 ## Skills: what is installed and why
 

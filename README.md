@@ -5,10 +5,8 @@ Three laps, weapons on the track.
 
 ## Status
 
-**Workflow phase.** The toolchain, skills and rules are set up and checked, and
-`src/` is deliberately empty. [`GAME.md`](GAME.md) tracks what actually exists —
-read that rather than this paragraph. The Studio place is not linked to the
-experience yet.
+**Status lives in [`GAME.md`](GAME.md).** Read it first; it is the only place
+that says what exists and what is next.
 
 ## Start here
 
@@ -44,7 +42,7 @@ GAME.md          phase status, decisions, ids
 .agents/skills/  vendored agent skills (MIT, pinned) — see docs/WORKFLOW.md
 docs/            design, tuning, workflow
 scripts/         static gates and skill vendoring
-src/shared/      ReplicatedStorage.Shared — Config
+src/shared/      ReplicatedStorage.Shared (empty until slice 1)
 src/server/      ServerScriptService.Server
 src/client/      StarterPlayer.StarterPlayerScripts.Client
 ```

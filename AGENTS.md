@@ -5,9 +5,8 @@ laps, weapons on the track. This repo is the source of truth. Studio is where
 the place is built and tested, not where the code lives.
 
 **Current state:** [`GAME.md`](GAME.md) is the only place that tracks what is
-built. Read it before assuming anything exists; do not restate its status here
-or in any other doc. Right now `src/` is empty on purpose and the place is not
-linked to the experience.
+built. Read it before assuming anything exists, and do not restate its status
+in this file or any other — that is how the docs drifted last time.
 
 ## Where things are
 

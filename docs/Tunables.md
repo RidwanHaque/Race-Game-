@@ -1,9 +1,9 @@
 # Tunables
 
-**Target schema, not live code.** `src/shared/Config.lua` does not exist yet.
-These are the numbers the rebuilt car will start from: carried over from the
-prototype, not yet re-validated. Anything marked as verified below was measured
-in the prototype and has to be re-measured once the new code exists.
+> **Spec, not code.** `src/shared/Config.lua` does not exist yet. These are the
+> numbers the rebuilt car will start from: carried over from the prototype and
+> not re-validated. Anything described as measured was measured in the
+> prototype and has to be re-measured once the new code exists.
 
 The intent is that every balance number lives in that one file — never in a
 system script — so the HUD, the server and the tests all read the same values.

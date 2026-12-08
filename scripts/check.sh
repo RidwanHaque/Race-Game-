@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Static gates for this repo. Fast, deterministic, no Studio required.
-# They prove the code parses, lints clean and still builds into a place file.
-# They do NOT prove the game works: playtest with the Studio MCP for that.
+# They prove the code parses, lints clean, type-checks and still builds into a
+# place file. They do NOT prove the game works: playtest with the Studio MCP.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,7 +16,7 @@ echo "== rojo (build) =="
 mkdir -p build
 rojo build default.project.json -o build/race.rbxlx
 
-echo "== types =="
+echo "== luau-lsp (types) =="
 LUAU_FILES=$(find src -type f \( -name '*.lua' -o -name '*.luau' \) | wc -l | tr -d ' ')
 if [ "$LUAU_FILES" -eq 0 ]; then
 	# Nothing to analyse is not the same as a check that could not run.
@@ -30,11 +30,22 @@ else
 		exit 1
 	fi
 	rojo sourcemap default.project.json -o build/sourcemap.json
-	luau-lsp analyze \
-		--sourcemap=build/sourcemap.json \
-		--definitions=build/globalTypes.d.luau \
-		src
-	TYPES="passed"
+
+	# luau-lsp exits non-zero on errors but prints warnings either way. Count
+	# every diagnostic so a run that reports problems never reads as "passed".
+	ANALYZE_OUT=$(
+		luau-lsp analyze \
+			--sourcemap=build/sourcemap.json \
+			--definitions=build/globalTypes.d.luau \
+			src 2>&1
+	) || {
+		printf '%s\n' "$ANALYZE_OUT" | grep -vE '^\[(INFO|WARN)\]'
+		echo "FAIL: type analysis reported errors" >&2
+		exit 1
+	}
+	DIAGNOSTICS=$(printf '%s\n' "$ANALYZE_OUT" | grep -cE '\([0-9]+,[0-9]+\):' || true)
+	printf '%s\n' "$ANALYZE_OUT" | grep -vE '^\[(INFO|WARN)\]' | sed '/^[[:space:]]*$/d' || true
+	TYPES="passed, $DIAGNOSTICS diagnostic(s)"
 fi
 
 echo "== static gates passed: format, lint, build | types: $TYPES =="

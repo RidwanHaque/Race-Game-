@@ -172,9 +172,10 @@ the shape, not the tuning.
 - Room: floor, four walls, window with sky, bed + pillows + blanket, teddy sitting on
   the bed, desk with lamp and monitor, bookshelf, toy chest, rug, giant toy car, toy
   blocks, marbles, and the lobby stage on the floor at the foot of the room.
-- Circuit: closed ribbon, `Deck_N` parts in path order. Ramp up 24, long hill 34, a
-  banked 90° turn at each corner, and a full vertical loop (radius 24, 45 studs tall)
-  on the right straight. 12 checkpoint arches.
+- Circuit: closed ribbon, `Deck_N` parts in path order. Ramp up 24, long hill 34,
+  four 90° corners — two banked 27° and one 24°, the sharpest the rectangles can
+  take without the loop closing short — and a full vertical loop (radius 24,
+  45 studs tall) on the right straight. 12 checkpoint arches.
 - Gate 1 is on the first node, so the start line, the lap line and the car's start
   are the same place. The periodic gates keep clear of both ends; otherwise one
   lands on the start line and you see two arches in one place.
@@ -213,6 +214,13 @@ the shape, not the tuning.
 - A race ends on `RaceSeconds` (240) even if nobody finishes, then the lobby takes
   everyone back and a new vote can start. `RaceSecondsOverride` on
   `ReplicatedStorage` shortens it for testing.
+- `RaceArmed` is an **arm, not a flag**: `RaceService` clears it the moment it
+  starts a race. Both loops wait on their own restart timers, so a stale `true`
+  would otherwise arm a second race nobody asked for while the lobby is still
+  handing characters back.
+- The race service moves the car to `StartCFrame` (published by the world) when it
+  takes the arm, so every race starts on the line with a countdown, not wherever
+  the last one stopped.
 
 ## Falling off
 
@@ -222,9 +230,14 @@ the shape, not the tuning.
   world up and looks for a floor straight down, so it lands.
 - Grip only applies on the ground: in the air the same damping was holding the
   fall to a steady 45 studs/s instead of letting gravity build it up.
-- Below `Car.FallResetY` (-80) the car is put back on the last gate it crossed
-  (published by `RaceService` as `Remotes.CheckpointHit`). **R** asks for that
-  reset while seated (`Remotes.CarRespawn`).
+- Below `Car.FallResetY` (-80) the car is put back on the last gate it crossed.
+  **R** asks for that reset while seated (`Remotes.CarRespawn`).
+  `Remotes.CheckpointHit` is the link: `RaceService` fires it on every accepted
+  gate, `CarService` creates and listens to it. It must exist, or the checkpoint
+  never moves and every reset goes back to the start line (that is what happened
+  before the second audit).
+- A respawn lifts the car 2 studs and keeps the gate as the checkpoint, so
+  repeated resets do not creep upward.
 - Air speed is capped at 400 studs/s so a step can never outrun the ground probe.
 
 ## Items, revised

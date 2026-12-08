@@ -22,3 +22,4 @@ ui/ui_build/
 # generated UI exports, uploads and bundle (rebuild with ui/.tools/bundle.py)
 ui/rbx/
 tools/patch_round2.py
+tools/patch_round3.py

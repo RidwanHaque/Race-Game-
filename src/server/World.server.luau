@@ -33,7 +33,11 @@ local function designCircuit(): TrackBuilder.Tracker
 	pen:ramp(80, -24)
 	pen:straight(80)
 
-	pen:bankedTurn(60, 90, 10)
+	-- Two of the four corners are banked hard: 27 degrees of lean is enough to
+	-- feel steep through the chase camera and to make a missed line slide you up
+	-- the wall, while a 90 degree corner of this radius is the sharpest the
+	-- rectangle can take without the circuit closing short.
+	pen:bankedTurn(60, 90, 27)
 
 	-- Right straight: the loop.
 	pen:straight(40)
@@ -49,7 +53,7 @@ local function designCircuit(): TrackBuilder.Tracker
 	pen:straight(60)
 	pen:straight(80)
 
-	pen:bankedTurn(60, 90, 12)
+	pen:bankedTurn(60, 90, 24)
 
 	pen:straight(130)
 	pen:bankedTurn(60, 90, 10)
@@ -206,6 +210,8 @@ local function buildCircuit(mapIndex: number)
 	startLine.Color = Color3.fromRGB(252, 248, 226)
 	startLine.Parent = built.model
 
+	-- The race service puts the car here at the start of every race.
+	ReplicatedStorage:SetAttribute("StartCFrame", start)
 	ReplicatedStorage:SetAttribute("MapIndex", currentMap)
 	ReplicatedStorage:SetAttribute("MapId", map.id)
 	ReplicatedStorage:SetAttribute("MapName", map.name)

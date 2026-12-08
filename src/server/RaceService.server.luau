@@ -235,6 +235,20 @@ local function runRaceLoop()
 		while ReplicatedStorage:GetAttribute("RaceArmed") ~= true do
 			task.wait(0.25)
 		end
+		-- Consume the arm. The lobby sets this once per match, but both loops wait
+		-- on their own restart timer, so a stale true would arm a race nobody
+		-- asked for while the lobby is still handing people back their characters.
+		ReplicatedStorage:SetAttribute("RaceArmed", false)
+
+		-- Every race starts on the line, not wherever the last one stopped.
+		local startFrame = ReplicatedStorage:GetAttribute("StartCFrame")
+		if typeof(startFrame) == "CFrame" then
+			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+			local reset = remotes and remotes:FindFirstChild("CarReset")
+			if reset and reset:IsA("BindableEvent") then
+				reset:Fire(startFrame)
+			end
+		end
 		task.wait(1)
 
 		state:go("Countdown")

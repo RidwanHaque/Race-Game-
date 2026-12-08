@@ -191,14 +191,18 @@ do
 	end
 end
 
-local function placeAt(cframe: CFrame)
+-- Put the car here. `lift` is applied to the model only: a respawn is lifted a
+-- little off the gate so it falls onto the road, and the checkpoint it keeps
+-- for the next one stays where the gate is.
+local function placeAt(cframe: CFrame, lift: number?)
 	local chassis = car
 	if not chassis then
 		return
 	end
-	chassis.model:PivotTo(cframe)
-	chassis.forward = -cframe.ZVector
-	chassis.up = cframe.YVector
+	local target = if lift then cframe + Vector3.new(0, lift, 0) else cframe
+	chassis.model:PivotTo(target)
+	chassis.forward = -target.ZVector
+	chassis.up = target.YVector
 	chassis.velocity = Vector3.zero
 	chassis.airborne = 0
 	chassis.lastCheckpoint = cframe
@@ -218,6 +222,13 @@ end
 do
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 	if remotes then
+		-- Created here and fired by the race service. Nothing used to create it, so
+		-- the car's checkpoint never moved and every reset went back to the start.
+		if not remotes:FindFirstChild("CheckpointHit") then
+			local created = Instance.new("BindableEvent")
+			created.Name = "CheckpointHit"
+			created.Parent = remotes
+		end
 		local checkpoint = remotes:FindFirstChild("CheckpointHit")
 		if checkpoint and checkpoint:IsA("BindableEvent") then
 			checkpoint.Event:Connect(function(cframe: unknown)
@@ -245,7 +256,7 @@ do
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local seat = humanoid and humanoid.SeatPart
 			if seat and seat:IsDescendantOf(chassis.model) then
-				placeAt(chassis.lastCheckpoint + Vector3.new(0, 2, 0))
+				placeAt(chassis.lastCheckpoint, 2)
 			end
 		end)
 	end
@@ -510,7 +521,7 @@ local function step(delta: number)
 	-- Out of the room: back to the last gate. Without this one bad exit from
 	-- the loop is a free fall to nowhere for the rest of the match.
 	if body.Position.Y < CAR.FallResetY then
-		placeAt(chassis.lastCheckpoint + Vector3.new(0, 2, 0))
+		placeAt(chassis.lastCheckpoint, 2)
 	end
 
 	-- At 10 Hz, not every frame: a client reading this sees stale or dropped values

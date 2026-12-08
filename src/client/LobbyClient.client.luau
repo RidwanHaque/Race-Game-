@@ -188,7 +188,7 @@ end
 
 local controls = text(
 	landing,
-	"W / S throttle  •  A / D steer  •  SHIFT handbrake  •  E use item  •  V camera",
+	"W / S throttle  •  A / D steer  •  SHIFT drift  •  E item  •  R reset  •  V camera",
 	UDim2.new(1, 0, 0, 30),
 	18,
 	Color3.fromRGB(132, 104, 80)

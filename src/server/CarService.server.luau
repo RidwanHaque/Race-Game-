@@ -126,7 +126,7 @@ local function build(): Chassis?
 			body.Parent :: Instance,
 			body,
 			"DriverSeat",
-			CFrame.new(0, CAR.DriverSeatY, CAR.DriverSeatZ)
+			CFrame.new(CAR.DriverSeatX, CAR.DriverSeatY, CAR.DriverSeatZ)
 		)
 	end
 	local gunnerSeat = body.Parent and body.Parent:FindFirstChild("GunnerSeat")

@@ -30,11 +30,12 @@ local Config = {
 		-- Steering fades out at a crawl so the car does not pivot on the spot.
 		TurnSpeedFloor = 0.35,
 		HoverHeight = 3.2,
-		-- The avatar is built at human scale and this cabin is not. Model:ScaleTo is a
-		-- no-op on this rig, so the seat is sunk into the cabin instead: the driver's
-		-- head sits just under the roll bar and their legs pass through the bodywork.
+		-- Driver sits front-left, where a driver sits in a left-hand-drive car. Local
+		-- -Z is the nose and local -X is the driver's left. Sunk low because
+		-- Model:ScaleTo is a no-op on this rig, so the avatar cannot be shrunk.
+		DriverSeatX = -2,
 		DriverSeatY = 0.2,
-		DriverSeatZ = 2.3,
+		DriverSeatZ = -2.4,
 		-- How long a control input stays live after the packet that carried it.
 		-- Stops a lost release packet from leaving the throttle stuck on.
 		InputDecaySeconds = 0.3,

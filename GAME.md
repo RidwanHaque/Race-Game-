@@ -133,6 +133,13 @@ the shape, not the tuning.
   `CarDebugSteer`) to a number to drive the car from the server without a
   keyboard. Unset them to hand control back.
 
+## Parked (do later, don't lose)
+
+- **Spin the wheels.** They are baked into the car's single mesh, so there is
+  nothing to rotate. Needs the wheel meshes split out in Blender and re-exported,
+  then a motor per wheel in `CarService`. Vault note: `Racing/10-Pipelines/
+  Spinning-Wheels.md`. Next good moment: once the car has a real circuit.
+
 ## Open questions
 
 - Does the gunner need a separate camera, or does a wider chase cam cover it?

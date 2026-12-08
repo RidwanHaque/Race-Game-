@@ -47,11 +47,25 @@ Nothing gets built past a phase until the phase before it is signed off.
   `ReverseSpeed`) and the car approaches it at `Acceleration`, coasts down at
   `CoastDeceleration`, brakes at `BrakeDeceleration`, and steering fades in with
   speed (`TurnSpeedFloor`) so a parked car cannot pivot on the spot.
-- **The driver sits sunk into the cabin.** `Model:ScaleTo` is a silent no-op on
-  the playtest avatar (R15, reports the new scale, parts never change), so the
-  seat is placed low (`DriverSeatY = 0.2`) instead: head and shoulders clear the
-  bodywork, legs pass through it. Scaling the car would not have helped — the
-  seat offset scales with it, so the proportions stay identical.
+- **The driver sits on the model's own brown cushion,** found by dropping a
+  marker grid in the cabin and reading the cushion's coordinates off the
+  viewport: `DriverSeatX = -1.05, DriverSeatY = 0.2, DriverSeatZ = -0.15`.
+  `Model:ScaleTo` is a silent no-op on the playtest avatar (R15, reports the new
+  scale, parts never change), so the avatar cannot be shrunk; it is seated low
+  enough that head and shoulders clear the bodywork.
+- **Drift is a velocity vector, not a scripted slide.** The car keeps a horizontal
+  velocity that is *not* forced onto its nose: steering turns the heading, grip
+  pulls the sideways part of the velocity back in line at `GripRate` (1/s), and
+  Space is a handbrake that drops grip to `HandbrakeGripRate` and sharpens the
+  lock. Measured at top speed: 166°/s of steering with ~15° of slip, and ~38° of
+  slide on the handbrake. Turning that is not slippery feels wrong on a hover
+  racer, so this is deliberate — tune `GripRate` first if it is off.
+- **Chase camera is a smoothed rig with velocity feed-forward.** Plain lerping
+  trails a 75 stud/s car by `speed/response` studs (~16), which is why the camera
+  read as "miles away" at full speed. The target is now fed forward by the measured
+  car velocity so distance stays fixed at 17 studs behind / 6.8 above. **V**
+  toggles first person while seated; `ReplicatedStorage.CarCameraMode` ("first" /
+  "chase") forces a mode for scripted tests.
 - **Plain `Seat`, not `VehicleSeat`,** for both seats. A VehicleSeat runs its own
   vehicle controller and fights anything else that moves the car.
 - **Gunner faces backwards.** Damage hits the car, never the player.

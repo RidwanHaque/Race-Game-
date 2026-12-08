@@ -25,14 +25,17 @@ local CAR_NAME = "HexTechCar"
 local PHASE_ATTR = "RacePhase"
 local SPEED_ATTR = "CarSpeed"
 
-type Input = { throttle: number, steer: number, at: number }
+type Input = { throttle: number, steer: number, handbrake: boolean, at: number }
 
 type Chassis = {
 	model: Model,
 	body: BasePart,
 	driverSeat: Seat,
 	heading: number,
-	speed: number,
+	-- Horizontal velocity, in studs/s. Kept separate from the heading so the car
+	-- can slide: the nose points where it is steered, the car goes where it is
+	-- already going until grip pulls the two together. That difference is drift.
+	velocity: Vector3,
 	inputs: { [Player]: Input },
 	lastPublished: number,
 }
@@ -145,7 +148,7 @@ local function build(): Chassis?
 		driverSeat = driverSeat :: Seat,
 		-- The nose is -Z_local, so the heading comes from the negated Z axis.
 		heading = headingFrom(-body.CFrame.ZVector),
-		speed = 0,
+		velocity = Vector3.zero,
 		inputs = {},
 		lastPublished = 0,
 	}
@@ -156,22 +159,25 @@ end
 local car: Chassis? = nil
 local remote = ensureRemote()
 
-remote.OnServerEvent:Connect(function(player: Player, throttle: unknown, steer: unknown)
-	local chassis = car
-	if not chassis then
-		return
+remote.OnServerEvent:Connect(
+	function(player: Player, throttle: unknown, steer: unknown, handbrake: unknown)
+		local chassis = car
+		if not chassis then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not (humanoid and humanoid.SeatPart == chassis.driverSeat) then
+			return
+		end
+		chassis.inputs[player] = {
+			throttle = math.clamp(tonumber(throttle) or 0, -1, 1),
+			steer = math.clamp(tonumber(steer) or 0, -1, 1),
+			handbrake = handbrake == true,
+			at = os.clock(),
+		}
 	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not (humanoid and humanoid.SeatPart == chassis.driverSeat) then
-		return
-	end
-	chassis.inputs[player] = {
-		throttle = math.clamp(tonumber(throttle) or 0, -1, 1),
-		steer = math.clamp(tonumber(steer) or 0, -1, 1),
-		at = os.clock(),
-	}
-end)
+)
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	local chassis = car
@@ -180,20 +186,21 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	end
 end)
 
-local function readInputs(chassis: Chassis): (number, number)
+local function readInputs(chassis: Chassis): (number, number, boolean)
 	local now = os.clock()
-	local throttle, steer = 0, 0
+	local throttle, steer, handbrake = 0, 0, false
 	for _, input in chassis.inputs do
 		if now - input.at <= CAR.InputDecaySeconds then
 			throttle = math.clamp(throttle + input.throttle, -1, 1)
 			steer = math.clamp(steer + input.steer, -1, 1)
+			handbrake = handbrake or input.handbrake
 		end
 	end
 	-- Nobody drives off the line before the light goes green.
 	if ReplicatedStorage:GetAttribute(PHASE_ATTR) == "Countdown" then
-		return 0, 0
+		return 0, 0, false
 	end
-	return throttle, steer
+	return throttle, steer, handbrake
 end
 
 -- Motion --------------------------------------------------------------------
@@ -212,43 +219,58 @@ local function step(delta: number)
 	local ground = Workspace:Raycast(body.Position, Vector3.new(0, -40, 0), rayParams)
 	local rideHeight = if ground then ground.Position.Y + CAR.HoverHeight else body.Position.Y
 
-	local throttle, steer = readInputs(chassis)
+	local throttle, steer, handbrake = readInputs(chassis)
 
 	-- Debug override: drive the car without a keyboard, so motion can be measured
 	-- and playtested from the server. Off unless the attribute is set to a number.
 	local forcedThrottle = ReplicatedStorage:GetAttribute("CarDebugThrottle")
 	local forcedSteer = ReplicatedStorage:GetAttribute("CarDebugSteer")
+	local forcedHandbrake = ReplicatedStorage:GetAttribute("CarDebugHandbrake")
 	if typeof(forcedThrottle) == "number" then
 		throttle = forcedThrottle
 	end
 	if typeof(forcedSteer) == "number" then
 		steer = forcedSteer
 	end
+	if typeof(forcedHandbrake) == "boolean" then
+		handbrake = forcedHandbrake
+	end
+
+	-- Steering fades in with speed so a parked car does not pivot on the spot,
+	-- and the handbrake sharpens the lock so a slide can be held.
+	local pace = math.min(chassis.velocity.Magnitude / CAR.MaxSpeed, 1)
+	local turn = CAR.TurnSpeedFloor + (1 - CAR.TurnSpeedFloor) * pace
+	if handbrake then
+		turn *= CAR.HandbrakeSteerBoost
+	end
+	chassis.heading += steer * CAR.TurnRate * turn * delta
+
+	local forward = forwardFrom(chassis.heading)
+	local forwardSpeed = chassis.velocity:Dot(forward)
+	local lateral = chassis.velocity - forward * forwardSpeed
 
 	-- Speed eases toward the throttle instead of snapping to it, which is what
 	-- "no acceleration" meant: the car used to jump straight to top speed.
 	local targetSpeed = throttle * (if throttle >= 0 then CAR.MaxSpeed else CAR.ReverseSpeed)
-	local current = chassis.speed
 	if targetSpeed == 0 then
-		current = approach(current, 0, CAR.CoastDeceleration * delta)
-	elseif current * targetSpeed < 0 then
+		forwardSpeed = approach(forwardSpeed, 0, CAR.CoastDeceleration * delta)
+	elseif forwardSpeed * targetSpeed < 0 then
 		-- Asked for the other direction while still rolling: brake, then pull away.
-		current = approach(current, 0, CAR.BrakeDeceleration * delta)
+		forwardSpeed = approach(forwardSpeed, 0, CAR.BrakeDeceleration * delta)
 	else
-		local rate = if math.abs(targetSpeed) > math.abs(current)
+		local rate = if math.abs(targetSpeed) > math.abs(forwardSpeed)
 			then CAR.Acceleration
 			else CAR.CoastDeceleration
-		current = approach(current, targetSpeed, rate * delta)
+		forwardSpeed = approach(forwardSpeed, targetSpeed, rate * delta)
 	end
-	chassis.speed = current
 
-	-- Steering fades in with speed so a parked car does not pivot on the spot.
-	local pace = math.min(math.abs(current) / CAR.MaxSpeed, 1)
-	local turn = CAR.TurnSpeedFloor + (1 - CAR.TurnSpeedFloor) * pace
-	chassis.heading += steer * CAR.TurnRate * turn * delta
+	-- Grip pulls the sideways part of the travel back onto the nose. Weaker grip
+	-- (handbrake) means the car keeps sliding where it was already pointed.
+	local grip = if handbrake then CAR.HandbrakeGripRate else CAR.GripRate
+	lateral *= math.exp(-grip * delta)
 
-	local forward = forwardFrom(chassis.heading)
-	local moved = body.Position + forward * (current * delta)
+	chassis.velocity = forward * forwardSpeed + lateral
+	local moved = body.Position + chassis.velocity * delta
 
 	-- lookAt aims the part's -Z at the target, which is where the nose is.
 	body.CFrame = CFrame.lookAt(
@@ -262,7 +284,7 @@ local function step(delta: number)
 	local now = os.clock()
 	if now - chassis.lastPublished >= 0.1 then
 		chassis.lastPublished = now
-		ReplicatedStorage:SetAttribute(SPEED_ATTR, math.abs(chassis.speed) * 3.6)
+		ReplicatedStorage:SetAttribute(SPEED_ATTR, chassis.velocity.Magnitude * 3.6)
 	end
 end
 

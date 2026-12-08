@@ -16,17 +16,23 @@ local Workspace = game:GetService("Workspace")
 local CAR_NAME = "HexTechCar"
 
 -- Studs and response rates (1/seconds). Higher response = less lag.
-local CHASE_DISTANCE = 19
-local CHASE_HEIGHT = 7.6
+-- Fixed distance: the camera does not pull back with speed. A camera that
+-- retreats as the car accelerates reads as "too far away" at top speed.
+local CHASE_DISTANCE = 17
+local CHASE_HEIGHT = 6.8
 local LOOK_AHEAD = 13
 local LOOK_HEIGHT = 2.6
-local POSITION_RESPONSE = 4.5
+-- The smoothing alone would trail a 75 stud/s car by roughly speed/response
+-- studs (16 or so), which read as "the camera is miles away at full speed". The
+-- frame is fed forward by its own velocity, so only the wobble is smoothed and
+-- the distance stays put.
+local POSITION_RESPONSE = 5.5
 local AIM_RESPONSE = 7
 local FIRST_PERSON_RESPONSE = 22
 local FIRST_PERSON_EYE = 1.5
 
 local BASE_FOV = 66
-local SPEED_FOV_GAIN = 16
+local SPEED_FOV_GAIN = 9
 local FIRST_PERSON_FOV = 78
 local FOV_RESPONSE = 3
 
@@ -45,6 +51,8 @@ local smoothedPosition = Vector3.zero
 local smoothedLook = Vector3.zero
 local currentFov = BASE_FOV
 local ownsCamera = false
+local lastBodyPosition: Vector3? = nil
+local carVelocity = Vector3.zero
 
 local function carModel(): Model?
 	local cars = Workspace:FindFirstChild("Cars")
@@ -141,15 +149,23 @@ local function update(delta: number)
 		response = FIRST_PERSON_RESPONSE
 		targetFov = FIRST_PERSON_FOV
 	else
-		local distance = CHASE_DISTANCE + pace * 4
-		local height = CHASE_HEIGHT + pace * 0.8
-		targetPosition = bodyCFrame:PointToWorldSpace(Vector3.new(0, height, distance))
+		targetPosition = bodyCFrame:PointToWorldSpace(Vector3.new(0, CHASE_HEIGHT, CHASE_DISTANCE))
 		targetLook = bodyCFrame:PointToWorldSpace(
 			Vector3.new(0, LOOK_HEIGHT, -LOOK_AHEAD * (0.6 + pace * 0.6))
 		)
 		response = POSITION_RESPONSE
 		targetFov = BASE_FOV + pace * SPEED_FOV_GAIN
 	end
+
+	-- Velocity of the car as the client sees it, for feed-forward. The body is moved
+	-- by the server, so measure it rather than trusting a physics velocity.
+	if lastBodyPosition then
+		local measured = (bodyCFrame.Position - lastBodyPosition) / math.max(delta, 0.001)
+		if measured.Magnitude < 400 then
+			carVelocity = carVelocity:Lerp(measured, 0.35)
+		end
+	end
+	lastBodyPosition = bodyCFrame.Position
 
 	if not initialized then
 		smoothedPosition = targetPosition
@@ -158,7 +174,8 @@ local function update(delta: number)
 		initialized = true
 	else
 		local alpha = 1 - math.exp(-response * delta)
-		smoothedPosition = smoothedPosition:Lerp(targetPosition, alpha)
+		local lead = carVelocity / response
+		smoothedPosition = smoothedPosition:Lerp(targetPosition + lead, alpha)
 		local aimAlpha = 1 - math.exp(-AIM_RESPONSE * delta)
 		smoothedLook = smoothedLook:Lerp(targetLook, aimAlpha)
 		local fovAlpha = 1 - math.exp(-FOV_RESPONSE * delta)

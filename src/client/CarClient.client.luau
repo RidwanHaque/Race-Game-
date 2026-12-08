@@ -1,7 +1,8 @@
 --!strict
--- Sends throttle and steer while the local player is in a seat. It sends nothing
--- else and decides nothing: the server clamps the values and owns the motion.
--- Driving keys are read through UserInputService so keyboard and gamepad both work.
+-- Sends throttle, steer and handbrake while the local player is in a seat. It
+-- sends nothing else and decides nothing: the server clamps the values and owns
+-- the motion. Keys are read through UserInputService so keyboard and gamepad both
+-- work. Space is the handbrake, which is what makes the car slide.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,8 +28,9 @@ local THROTTLE_UP = { Enum.KeyCode.W, Enum.KeyCode.Up }
 local THROTTLE_DOWN = { Enum.KeyCode.S, Enum.KeyCode.Down }
 local STEER_LEFT = { Enum.KeyCode.A, Enum.KeyCode.Left }
 local STEER_RIGHT = { Enum.KeyCode.D, Enum.KeyCode.Right }
+local HANDBRAKE = { Enum.KeyCode.Space }
 
-local function readAxes(): (number, number)
+local function readAxes(): (number, number, boolean)
 	local throttle = 0
 	if pressed(THROTTLE_UP) then
 		throttle += 1
@@ -44,7 +46,7 @@ local function readAxes(): (number, number)
 	if pressed(STEER_RIGHT) then
 		steer -= 1
 	end
-	return throttle, steer
+	return throttle, steer, pressed(HANDBRAKE)
 end
 
 local function seated(): boolean
@@ -65,6 +67,6 @@ RunService.Heartbeat:Connect(function(delta)
 	if not seated() then
 		return
 	end
-	local throttle, steer = readAxes()
-	remote:FireServer(throttle, steer)
+	local throttle, steer, handbrake = readAxes()
+	remote:FireServer(throttle, steer, handbrake)
 end)

@@ -15,10 +15,10 @@ two people who cannot do each other's job.
 |---|---|---|
 | — | **Workflow** | **done** — repo, toolchain, skills, static gates |
 | 0 | Concept / study | not started |
-| 1 | Design + economy | not started |
+| 1 | Design + economy | rules v1 written (`GAME.md` → Race rules); economy not started |
 | 2 | World | not started |
 | 3 | Models | not started |
-| 4 | Systems | not started |
+| 4 | Systems | in progress — race state machine, checkpoint validation and HUD binding in `src/`, gated |
 | 5 | UI | in progress — style kit + driver HUD **built in Studio** (`StarterGui.RaceUI`); gunner HUD, lobby, results, pause, touch not built |
 | 6 | VFX | not started |
 | 7 | Audio | not started |
@@ -54,6 +54,31 @@ Nothing gets built past a phase until the phase before it is signed off.
   file is not supported yet`), so `Builder` + `Data_*` + `AssetIds` are fetched
   from the local preview server and written to `ServerStorage.RaceUIBuild`.
   See `docs/WORKFLOW.md` → Importing the UI into Studio.
+
+## Race rules (v1)
+
+The contract the code implements. Numbers live in `src/shared/Config.luau`; this is
+the shape, not the tuning.
+
+- **Grid:** one car per player, up to six. A race starts when the minimum number of
+  players is present (1 while testing, 2 for real).
+- **Countdown:** 3 seconds, server-timed. Cars cannot score before `Racing`.
+- **Laps:** 3, shown as `LAP n/3`.
+- **Gates:** a lap counts only by touching every checkpoint **in order** and arriving
+  back at gate 1. Gate 1 is the start/finish line and cars start past it, so
+  reversing over the line touches gate 1 while gate 2 is expected — ignored.
+  Accepted touches are rate-limited to one per 1.5 s per racer, so sitting on a gate
+  cannot farm progress.
+- **Integrity:** starts at 100 and is only spent by being hit. Slice 1 has no
+  weapons, so it holds at 100; the bar is already live so damage has somewhere to go.
+- **Finish:** the race ends when every racer has completed the laps; finishers stop
+  being timed. 8 s of results, then back to the lobby.
+- **Positions:** server-ranked by laps, then by gates reached, tie-broken by name so
+  the HUD does not flicker.
+- **Authority:** the server owns phase, lap, place and integrity. Clients read
+  attributes and never write them. There are no RemoteEvents in slice 1 — an
+  attribute cannot be spoofed and needs no validation; a remote earns its place when
+  the gunner starts sending input.
 
 ## Ids
 

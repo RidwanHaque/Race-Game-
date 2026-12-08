@@ -1,0 +1,11 @@
+# Check files out with LF everywhere. Without this, a Windows checkout rewrites
+# the vendored skill packs to CRLF and their bytes stop matching upstream.
+* text=auto eol=lf
+
+# Scripts must keep LF even on Windows, or bash fails on the shebang line.
+*.sh text eol=lf
+*.lua text eol=lf
+*.luau text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.md text eol=lf

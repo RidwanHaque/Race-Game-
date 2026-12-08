@@ -7,7 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
 
-TYPES_URL="https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau"
+# Pinned to the luau-lsp release in rokit.toml. Bump both together: definitions
+# from main can change under the repo and silently alter what the gate accepts.
+TYPES_URL="https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.d.luau"
 
 echo "fetching $TYPES_URL"
 if curl -fsSL "$TYPES_URL" -o build/globalTypes.d.luau; then

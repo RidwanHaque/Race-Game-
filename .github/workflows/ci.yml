@@ -1,0 +1,30 @@
+# Runs exactly what ./scripts/check.sh runs locally, so "it passes" means the
+# same thing on a laptop and on a clean machine. Derived from the CI recipe in
+# .agents/skills/roblox-tooling/references/ci-workflow.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rokit and pinned tools
+        run: |
+          curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" authenticate github --token "$GITHUB_PAT"
+          "$HOME/.rokit/bin/rokit" install --no-trust-check
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Roblox API definitions
+        run: ./scripts/fetch-types.sh
+
+      - name: Static gates
+        run: ./scripts/check.sh

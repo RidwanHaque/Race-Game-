@@ -21,19 +21,20 @@ LUAU_FILES=$(find src -type f \( -name '*.lua' -o -name '*.luau' \) | wc -l | tr
 if [ "$LUAU_FILES" -eq 0 ]; then
 	# Nothing to analyse is not the same as a check that could not run.
 	echo "no Luau sources in src yet — type analysis is vacuous"
-	echo "== format, lint and build passed; no game code to type-check =="
-	exit 0
+	TYPES="vacuous, no sources"
+else
+	# A skipped check is not a pass, so a missing definitions file fails the
+	# gate instead of quietly reporting success.
+	if [ ! -f build/globalTypes.d.luau ]; then
+		echo "FAIL: build/globalTypes.d.luau missing. Run ./scripts/fetch-types.sh first." >&2
+		exit 1
+	fi
+	rojo sourcemap default.project.json -o build/sourcemap.json
+	luau-lsp analyze \
+		--sourcemap=build/sourcemap.json \
+		--definitions=build/globalTypes.d.luau \
+		src
+	TYPES="passed"
 fi
-# A skipped check is not a pass, so a missing definitions file fails the gate
-# instead of quietly reporting success.
-if [ ! -f build/globalTypes.d.luau ]; then
-	echo "FAIL: build/globalTypes.d.luau missing. Run ./scripts/fetch-types.sh first." >&2
-	exit 1
-fi
-rojo sourcemap default.project.json -o build/sourcemap.json
-luau-lsp analyze \
-	--sourcemap=build/sourcemap.json \
-	--definitions=build/globalTypes.d.luau \
-	src
 
-echo "== all static gates passed =="
+echo "== static gates passed: format, lint, build | types: $TYPES =="

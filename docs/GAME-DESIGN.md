@@ -89,18 +89,14 @@ StarterPlayerScripts/Client
 
 ### What exists
 
-| Module | Status |
-|---|---|
-| `Config` | built |
-| `CarFactory`, `CarController` | built — hover chassis, two seats, debug-input override |
-| `TrackBuilder`, `CheckpointService` | built — ring circuit, ordered checkpoints, laps |
-| `Main` (server), `Main` (client) | built — boot, seating, laps, finish, restart, HUD |
-| `RaceService`, `CarService`, `PowerupService`, `WeaponService`, `DamageService` | planned, slices B-D |
-| `CameraController`, `InputController` | planned |
-| `Remotes`, `Types` | planned |
+Nothing yet. `src/` is empty, and every module name above is a target shape
+rather than a description of the tree. [`GAME.md`](../GAME.md) is the only
+place that tracks what is actually built — do not restate it here.
 
-Everything above the two `Main` scripts is a target, not a description of the
-tree today. Slice A runs a single car from one boot script.
+The prototype this repo started from (hover car, ring circuit, ordered laps,
+HUD, finish and restart) was deleted from the tree in `63a4663` and is
+recoverable at `52505ff`. It is worth reading for the driving maths and the
+checkpoint ordering; it is not a foundation to extend.
 
 ### Rules that keep it honest
 

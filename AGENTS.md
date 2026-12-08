@@ -4,11 +4,10 @@ Team racing with a gunner: two players per car, one drives, one shoots, three
 laps, weapons on the track. This repo is the source of truth. Studio is where
 the place is built and tested, not where the code lives.
 
-**Current state:** workflow and scaffolding only. `src/` is empty on purpose:
-the earlier prototype was deleted from the tree and is recoverable at `52505ff`.
-Nothing gets built until the workflow and the first slice are agreed. The Studio
-place is **not linked** to the experience yet — save it into the experience
-before publishing anything.
+**Current state:** [`GAME.md`](GAME.md) is the only place that tracks what is
+built. Read it before assuming anything exists; do not restate its status here
+or in any other doc. Right now `src/` is empty on purpose and the place is not
+linked to the experience.
 
 ## Where things are
 
@@ -65,7 +64,8 @@ look it up; do not guess from a name that sounds right.
    requirers. Read before writing.
 3. Edit files here. Push to Studio with `multi_edit` (`datamodel_type = Edit`),
    or `rojo serve` + the plugin when working interactively.
-4. Static gates: `./scripts/check.sh` — StyLua, selene, `rojo build`.
+4. Static gates: `./scripts/check.sh`. The list of gates lives in
+   `docs/WORKFLOW.md`; do not restate it, it drifts.
 5. Playtest with the MCP: `start_stop_play`, then `get_console_output`;
    assert real state with `execute_luau` in `Server` or `Client`; use
    `screen_capture` for anything visual.

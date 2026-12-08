@@ -5,13 +5,10 @@ Three laps, weapons on the track.
 
 ## Status
 
-**Workflow phase.** The toolchain, skills and rules are set up and checked.
-`src/` is deliberately empty: the earlier prototype was deleted from the tree
-and is recoverable at `52505ff`. Nothing gets built until the first slice is
-agreed.
-
-The Studio place is **not linked** to the experience yet. Save it into the
-experience, then record the ids in `GAME.md`.
+**Workflow phase.** The toolchain, skills and rules are set up and checked, and
+`src/` is deliberately empty. [`GAME.md`](GAME.md) tracks what actually exists —
+read that rather than this paragraph. The Studio place is not linked to the
+experience yet.
 
 ## Start here
 
@@ -34,9 +31,10 @@ rokit install              # pinned toolchain: rojo, stylua, selene, luau-lsp
 rojo serve                 # then connect the Rojo plugin on 127.0.0.1:34872
 ```
 
-`./scripts/check.sh` proves the code parses, lints clean and builds. It cannot
-tell you the car drives well or the track looks right — that needs a playtest
-and a screenshot through the Studio MCP.
+`./scripts/check.sh` runs every static gate; `docs/WORKFLOW.md` lists them and
+says what each one proves. None of them can tell you the car drives well or the
+track looks right — that needs a playtest and a screenshot through the Studio
+MCP.
 
 ## Layout
 

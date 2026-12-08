@@ -45,5 +45,5 @@ cp "$TMP/roclicks/LICENSE" "$SKILLS/LICENSE-ROCLICKS-skills.txt"
 printf '%s\n' "$ROCLICKS_SHA" > "$SKILLS/.source-roclicks-skills"
 
 echo "== installed =="
-ls "$SKILLS" | wc -l
+echo "$(find "$SKILLS" -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ') skills"
 echo "done: $(du -sh "$SKILLS" | cut -f1) in $SKILLS"

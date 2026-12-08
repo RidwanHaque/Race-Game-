@@ -17,7 +17,7 @@ two people who cannot do each other's job.
 | 0 | Concept / study | not started |
 | 1 | Design + economy | rules v1 written (`GAME.md` → Race rules); economy not started |
 | 2 | World | not started |
-| 3 | Models | not started |
+| 3 | Models | in progress — three cars modelled in Blender, one painted atlas each, **not imported** |
 | 4 | Systems | in progress — race state machine, checkpoint validation and HUD binding in `src/`, gated |
 | 5 | UI | in progress — style kit + driver HUD **built in Studio** (`StarterGui.RaceUI`); gunner HUD, lobby, results, pause, touch not built |
 | 6 | VFX | not started |
@@ -90,6 +90,7 @@ the shape, not the tuning.
 | Universe id | `10782278050` |
 | UI build in Studio | `ServerStorage.RaceUIBuild` (Builder, Data_HUD, Data_Manifest, AssetIds, PropertySweep) |
 | UI ScreenGui | `StarterGui.RaceUI` |
+| Car models | `C:\Users\ridwa\Documents\Roblox Blender Projects\Racing Project Models` — `Aquatic Car.blend`, `Cybertronian Car.blend`, `HexTech Car.blend`, plus `arcane` / `cybertron` / `spongebob` `.glb` + brushstroke atlas PNGs |
 
 ## Open questions
 

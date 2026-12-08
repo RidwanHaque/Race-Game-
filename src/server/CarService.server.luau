@@ -530,7 +530,10 @@ local function step(delta: number)
 	local now = os.clock()
 	if now - chassis.lastPublished >= 0.1 then
 		chassis.lastPublished = now
-		ReplicatedStorage:SetAttribute(SPEED_ATTR, chassis.velocity.Magnitude * 3.6)
+		-- Speed along the surface, not through the air: velocity in a fall includes
+		-- gravity, which showed 600+ km/h on the gauge the moment a car left a ramp.
+		local ground_velocity = chassis.velocity - chassis.up * chassis.velocity:Dot(chassis.up)
+		ReplicatedStorage:SetAttribute(SPEED_ATTR, ground_velocity.Magnitude * 3.6)
 	end
 end
 

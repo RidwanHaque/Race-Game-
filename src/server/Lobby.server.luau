@@ -96,6 +96,15 @@ local function sendToCar(player: Player, role: string?)
 	end
 	character:SetAttribute("InLobby", false)
 	wanted:Sit(humanoid)
+	-- A respawned character can still be settling when the seat is offered, and the
+	-- sit then fails silently. Retry briefly rather than leaving a racer standing.
+	for _ = 1, 3 do
+		if humanoid.SeatPart == wanted then
+			break
+		end
+		task.wait(0.2)
+		wanted:Sit(humanoid)
+	end
 end
 
 local function sendToLobby(player: Player)
@@ -106,6 +115,10 @@ local function sendToLobby(player: Player)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid and humanoid.SeatPart then
 		humanoid.Sit = false
+		-- One frame between unseating and the teleport: the seat weld is still
+		-- attached for that frame, and pivoting the character drags the car out of
+		-- the circuit and onto the spawn pad with them.
+		task.wait(0.1)
 	end
 	character:SetAttribute("InLobby", true)
 	local spawn = Workspace:FindFirstChildOfClass("SpawnLocation")
@@ -177,6 +190,14 @@ end
 local function sendToLobbyAll()
 	for _, player in Players:GetPlayers() do
 		sendToLobby(player)
+	end
+	-- Park the car back on the line. The lobby is a place to walk around, not a
+	-- parking space for a race car, and the next race starts from a known point.
+	local startFrame = ReplicatedStorage:GetAttribute("StartCFrame")
+	local remoteFolder = ReplicatedStorage:FindFirstChild("Remotes")
+	local resetEvent = remoteFolder and remoteFolder:FindFirstChild("CarReset")
+	if typeof(startFrame) == "CFrame" and resetEvent and resetEvent:IsA("BindableEvent") then
+		resetEvent:Fire(startFrame)
 	end
 end
 

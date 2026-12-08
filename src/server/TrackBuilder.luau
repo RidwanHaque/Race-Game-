@@ -211,7 +211,12 @@ end
 export type BuiltTrack = {
 	model: Model,
 	nodes: { Node },
+	-- Where the car is placed: just behind the start/finish gate, nose down it.
 	startCFrame: CFrame,
+	-- The paint on the road at the start/finish gate, which is where the lap is
+	-- counted: the line the player crosses at the start is the one that ends
+	-- the lap.
+	lineCFrame: CFrame,
 }
 
 -- Build the road, rails, checkpoints and item spawn points for a path.
@@ -265,7 +270,13 @@ function Track.build(
 				end
 			end
 
-			if index % checkpointEvery == 0 then
+			-- Gate 1 sits on the very first node: that is the start/finish line, on
+			-- the flat, rather than wherever the periodic gates happen to land. The
+			-- periodic gates give the ends a wide berth, or one of them lands on top
+			-- of the start line and the player sees two arches in one place.
+			local nearStart = index < 1 + checkpointEvery * 0.5
+			local nearEnd = index > #nodes - checkpointEvery * 1.5
+			if index == 1 or (index % checkpointEvery == 0 and not nearStart and not nearEnd) then
 				local order = #checkpoints + 1
 				-- Invisible sensor carrying the checkpoint, plus a visible arch so the
 				-- player can see where the line is. A glowing sheet across the road
@@ -286,7 +297,7 @@ function Track.build(
 						Vector3.new(1.2, 18, 1.2),
 						frame * CFrame.new(side * (options.width * 0.5 + 1.2), 9, 0),
 						Color3.fromRGB(255, 206, 112),
-						Enum.Material.Neon
+						Enum.Material.SmoothPlastic
 					).Parent =
 						model
 				end
@@ -308,16 +319,37 @@ function Track.build(
 
 	model.Parent = parent
 
-	local first = nodes[1]
-	local second = nodes[2]
-	local forward = (second.position - first.position).Unit
-	return {
-		model = model,
-		nodes = nodes,
+	-- The car starts at gate 1, which is also where the lap is counted, so the
+	-- painted line, the start and the finish are one place instead of three.
+	local firstGate = checkpoints[1]
+	local lineCFrame: CFrame
+	local startCFrame: CFrame
+	if firstGate then
+		local gateFrame = firstGate.CFrame
+		local up = gateFrame.YVector
+		local forward = gateFrame.ZVector
+		-- The gate's own CFrame is 8 studs above the road (its centre), so the road
+		-- at the line is that minus 8; the car starts 4 above it, like the old start
+		-- frame, and CarService snaps it the rest of the way down.
+		local roadPosition = gateFrame.Position - up * 8
+		lineCFrame = CFrame.lookAt(roadPosition, roadPosition + forward * 4)
+		startCFrame =
+			CFrame.lookAt(roadPosition - forward * 6 + up * 4, roadPosition + forward * 4 + up * 4)
+	else
+		local first = nodes[1]
+		local second = nodes[2]
+		local forward = (second.position - first.position).Unit
+		lineCFrame = CFrame.lookAt(first.position, first.position + forward * 4)
 		startCFrame = CFrame.lookAt(
 			first.position + Vector3.new(0, 4, 0),
 			first.position + forward * 4 + Vector3.new(0, 4, 0)
-		),
+		)
+	end
+	return {
+		model = model,
+		nodes = nodes,
+		startCFrame = startCFrame,
+		lineCFrame = lineCFrame,
 	}
 end
 

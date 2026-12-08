@@ -8,16 +8,13 @@ local Config = {
 	MinPlayers = 1,
 	CountdownSeconds = 3,
 	RestartDelaySeconds = 8,
+	-- A race ends on the clock even if nobody finishes, so the lobby always
+	-- gets the racers back instead of waiting on a stuck car forever.
+	RaceSeconds = 240,
 
 	-- Validation
 	CheckpointCooldownSeconds = 1.5,
 	RankRefreshSeconds = 0.5,
-
-	-- The placeholder ring is gone now that a real circuit exists. Kept as a flag
-	-- so a bare place can still be tested without the world builder.
-	DebugTrack = false,
-	DebugGateCount = 4,
-	DebugGateRadius = 40,
 
 	-- Hover car. Studs, seconds, studs/second and studs/second^2.
 	Car = {
@@ -44,6 +41,9 @@ local Config = {
 		SurfaceFollow = 10,
 		-- Shorter than this and the car is airborne; it keeps its line and drops.
 		GroundReach = 26,
+		-- Below this the car has left the room entirely; it goes back on the last
+		-- checkpoint instead of falling forever.
+		FallResetY = -80,
 		-- Driver sits front-left, on the model's own cushion.
 		-- Below the cushion's surface: in first person the eye line has to clear the
 		-- bodywork and the windscreen frame.

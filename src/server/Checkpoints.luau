@@ -37,7 +37,14 @@ function Checkpoints.touch(
 		return false, false
 	end
 	if order ~= progress.next then
-		return false, false
+		-- Generous by up to two gates: at speed a racer can clip the edge of a
+		-- gate and miss it, and a strict order check then strands the whole lap.
+		-- A gate genuinely behind still fails: gate 1 is `total - 1` ahead of
+		-- gate 2, so driving backwards over the line is still ignored.
+		local ahead = (order - progress.next) % total
+		if ahead < 1 or ahead > 2 then
+			return false, false
+		end
 	end
 
 	progress.touchedAt = now

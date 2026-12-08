@@ -46,12 +46,19 @@ local function carModel(): Model?
 	return if model and model:IsA("Model") then model else nil
 end
 
-local function driverPlayer(): Player?
+local function seatPlayer(seatName: string): Player?
 	local model = carModel()
-	local seat = model and model:FindFirstChild("DriverSeat")
+	local seat = model and model:FindFirstChild(seatName)
 	local occupant = seat and (seat :: Seat).Occupant
 	local character = occupant and occupant.Parent
 	return if character then Players:GetPlayerFromCharacter(character) else nil
+end
+
+-- Whose item is it? The gunner's, when there is a gunner: the request is
+-- that the player in the gunner seat uses what the car collects. Solo, the
+-- driver keeps it.
+local function itemHolder(): Player?
+	return seatPlayer("GunnerSeat") or seatPlayer("DriverSeat")
 end
 
 local function carPart(): BasePart?
@@ -96,7 +103,7 @@ task.spawn(function()
 	while true do
 		task.wait(0.1)
 		local body = carPart()
-		local player = driverPlayer()
+		local player = itemHolder()
 		if body and player and player:GetAttribute("Item") == nil then
 			local crates = CollectionService:GetTagged(ITEM_TAG)
 			for _, crate in crates do
@@ -131,7 +138,7 @@ end)
 
 -- Using ---------------------------------------------------------------------
 
-local function fireBolt(player: Player)
+local function fireBolt()
 	local model = carModel()
 	local body = carPart()
 	if not (model and body) then
@@ -168,10 +175,9 @@ local function fireBolt(player: Player)
 	task.delay(1.4, function()
 		bolt:Destroy()
 	end)
-	player:SetAttribute("LastFire", Workspace:GetServerTimeNow())
 end
 
-local function shieldCar(player: Player)
+local function shieldCar()
 	local model = carModel()
 	local body = carPart()
 	if not (model and body) then
@@ -194,7 +200,6 @@ local function shieldCar(player: Player)
 	bubble.Color = Color3.fromRGB(120, 210, 255)
 	bubble.Transparency = 0.35
 	bubble.Parent = model
-	player:SetAttribute("ShieldUntil", Workspace:GetServerTimeNow() + SHIELD_SECONDS)
 	task.delay(SHIELD_SECONDS, function()
 		if bubble.Parent then
 			bubble:Destroy()
@@ -214,26 +219,20 @@ useRemote.OnServerEvent:Connect(function(player: Player)
 	if not (seat and model and seat:IsDescendantOf(model)) then
 		return
 	end
-	-- Only the gunner spends items when there is a gunner; the driver may spend in
-	-- a solo run.
-	local gunner = model:FindFirstChild("GunnerSeat")
-	local gunnerOccupant = gunner and (gunner :: Seat).Occupant
-	if gunnerOccupant and gunnerOccupant.Parent ~= character then
-		return
-	end
-
+	-- Whoever holds the item spends it. The holder is the gunner when one is
+	-- seated, so the driver's socket stays empty in a two-player car and the
+	-- gunner is the one who fires.
 	player:SetAttribute("Item", nil)
 	if kind == "Boost" then
 		local body = carPart()
-		player:SetAttribute("BoostUntil", Workspace:GetServerTimeNow() + BOOST_SECONDS)
 		if body then
 			ReplicatedStorage:SetAttribute("BoostUntil", os.clock() + BOOST_SECONDS)
 			ReplicatedStorage:SetAttribute("BoostMultiplier", BOOST_MULTIPLIER)
 		end
 	elseif kind == "Bolt" then
-		fireBolt(player)
+		fireBolt()
 	elseif kind == "Shield" then
-		shieldCar(player)
+		shieldCar()
 	end
 end)
 

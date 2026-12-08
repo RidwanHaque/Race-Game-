@@ -194,15 +194,16 @@ local function buildCircuit(mapIndex: number)
 	local startLine = Instance.new("Part")
 	startLine.Name = "StartLine"
 	startLine.Size = Vector3.new(Config.Track.Width, 0.4, 4)
-	-- startCFrame sits 4 studs above the road for the car's start; the paint goes on
-	-- the road itself, not floating at the car's roof.
-	startLine.CFrame = built.startCFrame * CFrame.new(0, -3.75, 0)
+	-- lineCFrame is on the road at gate 1, where the lap is counted.
+	startLine.CFrame = built.lineCFrame * CFrame.new(0, 0.25, 0)
 	startLine.Anchored = true
 	startLine.CanCollide = false
 	startLine.CanQuery = false
 	startLine.CanTouch = false
-	startLine.Material = Enum.Material.Neon
-	startLine.Color = Color3.fromRGB(250, 244, 210)
+	-- Painted, not a light: neon at this size clipped to a white bar that read as
+	-- a floating sheet from the chase camera.
+	startLine.Material = Enum.Material.SmoothPlastic
+	startLine.Color = Color3.fromRGB(252, 248, 226)
 	startLine.Parent = built.model
 
 	ReplicatedStorage:SetAttribute("MapIndex", currentMap)

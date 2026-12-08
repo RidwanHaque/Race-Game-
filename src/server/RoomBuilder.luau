@@ -202,6 +202,96 @@ local function buildShell(parent: Instance, config: any): Part
 		PALETTE.wallTrim
 	)
 
+	-- Ceiling. Without a lid the room reads as a diorama; with one the light
+	-- falls the way it does in a bedroom and the walls have a top edge.
+	block(
+		parent,
+		"Ceiling",
+		Vector3.new(floorWidth + wallThickness * 2, 4, floorDepth + wallThickness * 2),
+		Vector3.new(0, wallHeight + 2, 0),
+		PALETTE.wallTrim
+	)
+
+	-- The door is the one human-sized thing in the room: at toy scale it is a
+	-- five-storey slab, which sells the size of everything else better than any
+	-- number of extra toys.
+	local doorX = config.DoorwaySide * 150
+	local doorZ = halfDepth - 2
+	block(
+		parent,
+		"Door",
+		Vector3.new(94, 142, 4),
+		Vector3.new(doorX, 71, doorZ),
+		Color3.fromRGB(205, 158, 108),
+		Enum.Material.Wood
+	)
+	block(
+		parent,
+		"DoorPanel",
+		Vector3.new(64, 88, 1),
+		Vector3.new(doorX, 84, doorZ - 2.5),
+		Color3.fromRGB(184, 136, 90),
+		Enum.Material.Wood
+	)
+	for _, side in { -1, 1 } do
+		block(
+			parent,
+			`DoorJamb{side}`,
+			Vector3.new(8, 150, 8),
+			Vector3.new(doorX + side * 51, 75, doorZ - 2),
+			PALETTE.wallTrim
+		)
+	end
+	block(
+		parent,
+		"DoorHead",
+		Vector3.new(110, 8, 8),
+		Vector3.new(doorX, 150, doorZ - 2),
+		PALETTE.wallTrim
+	)
+	sphere(parent, "DoorHandle", 7, Vector3.new(doorX + 32, 74, doorZ - 5), PALETTE.metal)
+
+	-- Curtains either side of the window, and the rail they hang from.
+	for _, side in { -1, 1 } do
+		block(
+			parent,
+			`Curtain{side}`,
+			Vector3.new(30, 132, 10),
+			Vector3.new(70 + side * 84, 150, -halfDepth + 10),
+			Color3.fromRGB(240, 168, 150)
+		)
+	end
+	block(
+		parent,
+		"CurtainRail",
+		Vector3.new(210, 4, 4),
+		Vector3.new(70, 218, -halfDepth + 10),
+		PALETTE.wallTrim
+	)
+
+	-- Two posters on the right wall, high enough to clear the desk.
+	for index, poster in
+		{
+			{ z = -70, color = Color3.fromRGB(250, 196, 92) },
+			{ z = 40, color = Color3.fromRGB(126, 196, 226) },
+		}
+	do
+		block(
+			parent,
+			`Poster{index}`,
+			Vector3.new(2, 96, 72),
+			Vector3.new(halfWidth - 1, 180, poster.z),
+			poster.color
+		)
+		block(
+			parent,
+			`PosterFrame{index}`,
+			Vector3.new(1, 104, 80),
+			Vector3.new(halfWidth - 0.4, 180, poster.z),
+			PALETTE.wallTrim
+		)
+	end
+
 	-- Stripes of wallpaper, cheap and very readable from a toy's eye line.
 	for index = -6, 6 do
 		block(

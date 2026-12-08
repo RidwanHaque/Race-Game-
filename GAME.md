@@ -174,7 +174,13 @@ the shape, not the tuning.
   blocks, marbles, and the lobby stage on the floor at the foot of the room.
 - Circuit: closed ribbon, `Deck_N` parts in path order. Ramp up 24, long hill 34, a
   banked 90° turn at each corner, and a full vertical loop (radius 24, 45 studs tall)
-  on the right straight. 13 checkpoint arches, then back to the start line.
+  on the right straight. 12 checkpoint arches.
+- Gate 1 is on the first node, so the start line, the lap line and the car's start
+  are the same place. The periodic gates keep clear of both ends; otherwise one
+  lands on the start line and you see two arches in one place.
+- The bedroom has a ceiling, a door with jambs and a handle, curtains and a rail on
+  the window, and two posters: the door especially is the human-scale object that
+  makes the car read as a toy.
 - The design is authored at full size and scaled by `FOOTPRINT_SCALE = 0.8` in
   `World.server.luau`, so it fits inside the ring the furniture leaves free.
 - Items: 52 crates in rows of four along the track, tagged `RaceItem`, respawning
@@ -204,6 +210,30 @@ the shape, not the tuning.
 - Checkpoints resolve the *driver* of the car that crossed (the car is not a
   character), and are also polled at 10 Hz because `Touched` is unreliable for the
   hull.
+- A race ends on `RaceSeconds` (240) even if nobody finishes, then the lobby takes
+  everyone back and a new vote can start. `RaceSecondsOverride` on
+  `ReplicatedStorage` shortens it for testing.
+
+## Falling off
+
+- The loop is the one place you can leave the road, and leaving it used to be
+  permanent: an inverted car's own `up` points at the sky, so its ground probe
+  could never find the floor. After 0.35 s of air the car now levels out toward
+  world up and looks for a floor straight down, so it lands.
+- Grip only applies on the ground: in the air the same damping was holding the
+  fall to a steady 45 studs/s instead of letting gravity build it up.
+- Below `Car.FallResetY` (-80) the car is put back on the last gate it crossed
+  (published by `RaceService` as `Remotes.CheckpointHit`). **R** asks for that
+  reset while seated (`Remotes.CarRespawn`).
+- Air speed is capped at 400 studs/s so a step can never outrun the ground probe.
+
+## Items, revised
+
+- The item belongs to whoever is *shooting*: the gunner's socket when a gunner is
+  seated, otherwise the driver's. `UseItem` spends the sender's own socket, so
+  the role check is implicit. Two-client play is untested (one Studio client).
+- The boost is published as `BoostMultiplier` on `ReplicatedStorage` and read by
+  `CarService`, so there is one number, not two.
 
 ## Parked (do later, don't lose)
 

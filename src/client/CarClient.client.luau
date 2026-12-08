@@ -14,6 +14,9 @@ local SEND_INTERVAL = 1 / 20
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local remote = remotes:WaitForChild("CarInput") :: RemoteEvent
+-- Put the car back on the last gate. Only fires while seated; the server
+-- checks the sender is in the car before moving anything.
+local respawn = remotes:WaitForChild("CarRespawn", 10) :: RemoteEvent?
 
 local function pressed(keys: { Enum.KeyCode }): boolean
 	for _, key in keys do
@@ -67,6 +70,12 @@ local function blockJump()
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	end
 end
+
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.R and respawn and seated() then
+		respawn:FireServer()
+	end
+end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed then

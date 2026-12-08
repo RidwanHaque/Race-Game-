@@ -49,6 +49,11 @@ type Chassis = {
 	-- ray hits the driver's own arm (they are welded to the seat) and the car rides
 	-- its passenger instead of the road.
 	filter: { Instance },
+	-- Seconds of unbroken air time: a car that leaves the loop is inverted and
+	-- its own `up` points at the sky, so it could never find the floor again.
+	airborne: number,
+	-- Where to put the car back after a fall: the last gate it crossed.
+	lastCheckpoint: CFrame,
 }
 
 -- Moves a number toward a target by at most `step`, without overshooting.
@@ -154,6 +159,8 @@ local function build(): Chassis?
 		inputs = {},
 		lastPublished = 0,
 		filter = { model },
+		airborne = 0,
+		lastCheckpoint = body.CFrame,
 	}
 end
 
@@ -193,6 +200,8 @@ local function placeAt(cframe: CFrame)
 	chassis.forward = -cframe.ZVector
 	chassis.up = cframe.YVector
 	chassis.velocity = Vector3.zero
+	chassis.airborne = 0
+	chassis.lastCheckpoint = cframe
 	table.clear(chassis.inputs)
 end
 
@@ -202,6 +211,44 @@ if resetEvent then
 			placeAt(cframe)
 		end
 	end)
+end
+
+-- Checkpoints, and "put me back": the race service owns which gate the car
+-- reached, and a driver can ask for a reset with R.
+do
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if remotes then
+		local checkpoint = remotes:FindFirstChild("CheckpointHit")
+		if checkpoint and checkpoint:IsA("BindableEvent") then
+			checkpoint.Event:Connect(function(cframe: unknown)
+				local chassis = car
+				if chassis and typeof(cframe) == "CFrame" then
+					chassis.lastCheckpoint = cframe
+				end
+			end)
+		end
+
+		local existing = remotes:FindFirstChild("CarRespawn")
+		local respawn = if existing and existing:IsA("RemoteEvent")
+			then existing
+			else Instance.new("RemoteEvent")
+		if not existing then
+			respawn.Name = "CarRespawn"
+			respawn.Parent = remotes
+		end
+		(respawn :: RemoteEvent).OnServerEvent:Connect(function(player: Player)
+			local chassis = car
+			if not chassis then
+				return
+			end
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local seat = humanoid and humanoid.SeatPart
+			if seat and seat:IsDescendantOf(chassis.model) then
+				placeAt(chassis.lastCheckpoint + Vector3.new(0, 2, 0))
+			end
+		end)
+	end
 end
 
 remote.OnServerEvent:Connect(
@@ -340,6 +387,32 @@ local function step(delta: number)
 			ground = nil
 		end
 	end
+
+	if ground then
+		chassis.airborne = 0
+	else
+		-- Airborne. Long enough in the air means the car has left the road: level
+		-- it out and look for the floor along world down. An inverted car's own
+		-- `up` points at the sky, so the probe above can never find the floor.
+		chassis.airborne += stepSeconds
+		if chassis.airborne > 0.35 then
+			local level = 1 - math.exp(-3 * stepSeconds)
+			local axis = chassis.up:Cross(Vector3.yAxis)
+			if axis.Magnitude > 1e-5 then
+				local angle = math.acos(math.clamp(chassis.up:Dot(Vector3.yAxis), -1, 1)) * level
+				local bend = CFrame.fromAxisAngle(axis.Unit, angle)
+				chassis.forward = (bend * chassis.forward).Unit
+				chassis.up = (bend * chassis.up).Unit
+			end
+			local fallProbe = moved + Vector3.new(0, chassis.halfHeight + 8, 0)
+			local floorHit = Workspace:Raycast(fallProbe, Vector3.new(0, -reach, 0), rayParams)
+			if floorHit and floorHit.Normal.Y > 0.2 then
+				ground = floorHit
+				chassis.airborne = 0
+			end
+		end
+	end
+
 	local targetUp = if ground then ground.Normal else chassis.up
 	local upAlpha = 1 - math.exp(-CAR.SurfaceFollow * stepSeconds)
 
@@ -388,7 +461,11 @@ local function step(delta: number)
 	local boosting = typeof(boostUntil) == "number" and os.clock() < boostUntil
 
 	-- Speed eases toward the throttle instead of snapping to it.
-	local topSpeed = CAR.MaxSpeed * tune.maxSpeed * (if boosting then 1.7 else 1)
+	-- Set by the item service when a Boost is spent, so the two cannot drift.
+	local boostMultiplier = ReplicatedStorage:GetAttribute("BoostMultiplier")
+	local topSpeed = CAR.MaxSpeed
+		* tune.maxSpeed
+		* (if boosting and typeof(boostMultiplier) == "number" then boostMultiplier else 1)
 	local targetSpeed = throttle
 		* (if throttle >= 0 then topSpeed else CAR.ReverseSpeed)
 		* tune.maxSpeed
@@ -406,8 +483,13 @@ local function step(delta: number)
 
 	-- Grip pulls the sideways part of the travel back onto the nose. Weaker grip
 	-- (handbrake) means the car keeps sliding where it was already pointed.
-	local grip = (if handbrake then CAR.HandbrakeGripRate else CAR.GripRate) * tune.grip
-	lateral *= math.exp(-grip * stepSeconds)
+	-- Only on the ground: in the air, `lateral` also carries the fall, and damping
+	-- it every step held the car to a steady 45 studs/s instead of letting gravity
+	-- build it up.
+	if ground then
+		local grip = (if handbrake then CAR.HandbrakeGripRate else CAR.GripRate) * tune.grip
+		lateral *= math.exp(-grip * stepSeconds)
+	end
 
 	chassis.velocity = forward * forwardSpeed + lateral
 	moved = body.Position + chassis.velocity * stepSeconds
@@ -417,9 +499,18 @@ local function step(delta: number)
 		local ridePosition = ground.Position + targetUp * (chassis.halfHeight + CAR.HoverClearance)
 		body.CFrame = CFrame.lookAt(ridePosition, ridePosition + forward, chassis.up)
 	else
-		-- Airborne: keep the line and fall.
-		chassis.velocity += Vector3.new(0, -220 * stepSeconds, 0)
+		-- Airborne: keep the line and fall, but not faster than the ground probe can
+		-- see: at 20 steps a second a 400 studs/s fall moves 20 studs per step and
+		-- the probe reaches 31.
+		local falling = chassis.velocity.Y - 220 * stepSeconds
+		chassis.velocity += Vector3.new(0, math.max(falling, -400) - chassis.velocity.Y, 0)
 		body.CFrame = CFrame.lookAt(moved, moved + forward, chassis.up)
+	end
+
+	-- Out of the room: back to the last gate. Without this one bad exit from
+	-- the loop is a free fall to nowhere for the rest of the match.
+	if body.Position.Y < CAR.FallResetY then
+		placeAt(chassis.lastCheckpoint + Vector3.new(0, 2, 0))
 	end
 
 	-- At 10 Hz, not every frame: a client reading this sees stale or dropped values

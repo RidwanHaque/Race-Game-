@@ -104,45 +104,6 @@ local function collectGates(): { BasePart }
 	return parts
 end
 
--- Stand-in track so lap logic can be tested before the real circuit exists.
--- Delete the tag or set Config.DebugTrack = false once the world is built.
-local function ensureDebugTrack()
-	if not Config.DebugTrack then
-		return
-	end
-	if #CollectionService:GetTagged(TAG) > 0 then
-		return
-	end
-
-	local origin = Vector3.new(0, 0, 0)
-	local spawn = Workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-	if spawn then
-		origin = spawn.Position
-	end
-
-	for index = 1, Config.DebugGateCount do
-		local angle = ((index - 1) / Config.DebugGateCount) * math.pi * 2
-		local offset = Vector3.new(
-			math.cos(angle) * Config.DebugGateRadius,
-			6,
-			math.sin(angle) * Config.DebugGateRadius
-		)
-		local gate = Instance.new("Part")
-		gate.Name = `DebugGate_{index}`
-		gate.Size = Vector3.new(18, 12, 1)
-		gate.Anchored = true
-		gate.CanCollide = false
-		gate.CanTouch = true
-		gate.Transparency = 0.45
-		gate.Color = Color3.fromRGB(255, 138, 61)
-		gate.Material = Enum.Material.SmoothPlastic
-		gate.CFrame = CFrame.lookAt(origin + offset, origin + Vector3.new(0, 6, 0))
-		gate:SetAttribute("Order", index)
-		gate.Parent = Workspace
-		CollectionService:AddTag(gate, TAG)
-	end
-end
-
 -- Who made this crossing? The racer is a car, not a character, so a hit on the car
 -- resolves through its driver seat: the driver is the one earning the checkpoint.
 local function playerFromHit(hit: BasePart): Player?
@@ -164,6 +125,15 @@ local function playerFromHit(hit: BasePart): Player?
 		model = model:FindFirstAncestorOfClass("Model")
 	end
 	return nil
+end
+
+-- Tell the car service where the car last crossed, so a fall can be undone.
+local function publishCheckpoint(cframe: CFrame)
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local event = remotes and remotes:FindFirstChild("CheckpointHit")
+	if event and event:IsA("BindableEvent") then
+		event:Fire(cframe)
+	end
 end
 
 local function onGateTouched(gate: BasePart, hit: BasePart)
@@ -188,6 +158,7 @@ local function onGateTouched(gate: BasePart, hit: BasePart)
 					Config.CheckpointCooldownSeconds
 				)
 				if accepted then
+					publishCheckpoint(gate.CFrame)
 					player:SetAttribute(LAP_ATTR, math.min(entry.lap, Config.Laps))
 					player:SetAttribute(PROGRESS_ATTR, Checkpoints.lapFraction(entry, #gates))
 					-- Integrity is deliberately untouched here: it only moves when a weapon
@@ -284,8 +255,28 @@ local function runRaceLoop()
 		state:go("Racing")
 		publishPhase()
 
+		-- Testable: an attribute overrides the config, so a long race can be
+		-- shortened to watch the finish and the return to the lobby.
+		local override = ReplicatedStorage:GetAttribute("RaceSecondsOverride")
+		local raceSeconds = if typeof(override) == "number" then override else Config.RaceSeconds
+		local racingSince = os.clock()
 		while state:get() == "Racing" do
 			if allFinished() then
+				state:go("Finished")
+				publishPhase()
+				break
+			end
+			-- The race also ends on the clock. Without it a racer who never
+			-- crosses the line leaves the lobby waiting on "Finished" forever,
+			-- and nobody can vote again or get back to the lobby at all.
+			if os.clock() - racingSince >= raceSeconds then
+				for _, player in activePlayers() do
+					local entry = progress[player]
+					if entry then
+						entry.finished = true
+					end
+					player:SetAttribute(FINISHED_ATTR, true)
+				end
 				state:go("Finished")
 				publishPhase()
 				break
@@ -314,7 +305,6 @@ for _, player in Players:GetPlayers() do
 	resetPlayer(player)
 end
 
-ensureDebugTrack()
 gates = collectGates()
 for _, gate in gates do
 	wireGate(gate)

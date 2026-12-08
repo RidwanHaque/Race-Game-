@@ -94,7 +94,7 @@ StarterPlayerScripts/Client
 | `Config` | built |
 | `CarFactory`, `CarController` | built — hover chassis, two seats, debug-input override |
 | `TrackBuilder`, `CheckpointService` | built — ring circuit, ordered checkpoints, laps |
-| `Main` (server), `Main` (client) | built — boot, seating, HUD |
+| `Main` (server), `Main` (client) | built — boot, seating, laps, finish, restart, HUD |
 | `RaceService`, `CarService`, `PowerupService`, `WeaponService`, `DamageService` | planned, slices B-D |
 | `CameraController`, `InputController` | planned |
 | `Remotes`, `Types` | planned |
@@ -119,8 +119,9 @@ kerbs and ramps, replicates badly under latency, and is very hard to make feel
 the same for eight players at once. A hover car is predictable, tunable from
 Config, and one developer can make it feel good.
 
-Network ownership goes to the driver's client so their driving is responsive.
-The gunner's aim is replicated as a target, so their turret looks smooth to
+Network ownership is *planned* to go to the driver's client so their driving is
+responsive; Slice A is server-owned and has not tested a client-owned car yet.
+The gunner's aim will be replicated as a target, so their turret looks smooth to
 everyone else without moving the car.
 
 ## Milestones

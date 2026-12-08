@@ -7,6 +7,7 @@ local Config = {}
 
 Config.Race = {
 	laps = 3,
+	restartDelay = 6, -- seconds on the FINISH screen before the next race
 }
 
 Config.Vehicle = {

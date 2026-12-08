@@ -54,9 +54,12 @@ local state = {
 	finished = false,
 }
 
+local resetRace
+
 local checkpoints = CheckpointService.new(track.checkpoints, car.model, {
 	totalLaps = Config.Race.laps,
 	startCFrame = track.startCFrame,
+	roadY = track.roadTopY,
 	onLap = function(laps)
 		state.laps = laps
 		car.model:SetAttribute("Laps", laps)
@@ -70,6 +73,11 @@ local checkpoints = CheckpointService.new(track.checkpoints, car.model, {
 		state.laps = laps
 		car.model:SetAttribute("Finished", true)
 		car.model:SetAttribute("Laps", laps)
+		task.delay(Config.Race.restartDelay, function()
+			if state.finished then
+				resetRace()
+			end
+		end)
 	end,
 })
 
@@ -78,6 +86,17 @@ car.model:SetAttribute("Laps", 0)
 car.model:SetAttribute("NextCheckpoint", 2)
 car.model:SetAttribute("TotalLaps", Config.Race.laps)
 car.model:SetAttribute("Finished", false)
+
+resetRace = function()
+	state.laps = 0
+	state.checkpoint = 2
+	state.finished = false
+	car.model:SetAttribute("Laps", 0)
+	car.model:SetAttribute("NextCheckpoint", 2)
+	car.model:SetAttribute("Finished", false)
+	checkpoints:reset(track.startCFrame)
+	controller:teleport(track.startCFrame)
+end
 
 --[[
 	Puts a player in the driver seat. The gunner seat stays empty in Slice A;

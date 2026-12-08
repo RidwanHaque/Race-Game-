@@ -37,6 +37,8 @@ function CheckpointService.new(checkpoints, carModel, options)
 		nextIndex = 2,
 		laps = 0,
 		finished = false,
+		startCFrame = options.startCFrame,
+		roadY = options.roadY,
 		respawnCFrame = options.startCFrame,
 		connections = {},
 	}, CheckpointService)
@@ -64,7 +66,10 @@ function CheckpointService:onTouched(index, hit)
 
 	local gate = self.checkpoints[index]
 	if gate then
-		local base = gate.Position + Vector3.new(0, Config.Vehicle.hoverHeight, 0)
+		-- The gate's own Position is its centre, half a gate above the road. Respawn
+		-- from the road surface or the car is dropped in from above the barrier.
+		local groundY = self.roadY or (gate.Position.Y - gate.Size.Y / 2)
+		local base = Vector3.new(gate.Position.X, groundY + Config.Vehicle.hoverHeight, gate.Position.Z)
 		self.respawnCFrame = CFrame.lookAt(base, base + gate.CFrame.LookVector)
 	end
 
@@ -82,7 +87,7 @@ function CheckpointService:onTouched(index, hit)
 		self.nextIndex = index % #self.checkpoints + 1
 	end
 
-	if self.callbacks.onLap then
+	if index == 1 and self.callbacks.onLap then
 		self.callbacks.onLap(self.laps)
 	end
 	if self.callbacks.onProgress then
@@ -91,6 +96,13 @@ function CheckpointService:onTouched(index, hit)
 end
 
 -- Where this car goes after a fall or a spin-out.
+function CheckpointService:reset(cframe)
+	self.laps = 0
+	self.nextIndex = 2
+	self.finished = false
+	self.respawnCFrame = cframe or self.startCFrame
+end
+
 function CheckpointService:getRespawnCFrame()
 	return self.respawnCFrame
 end

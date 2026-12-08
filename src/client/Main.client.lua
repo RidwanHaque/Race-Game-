@@ -73,6 +73,13 @@ local lastLaps = 0
 local finishShown = false
 
 raceEvent.OnClientEvent:Connect(function(state)
+	if not state.finished and finishShown then
+		finishShown = false
+		lastLaps = 0
+		banner.Text = ""
+		banner.TextTransparency = 1
+	end
+
 	if state.finished then
 		lapLabel.Text = string.format("LAP %d / %d", state.totalLaps, state.totalLaps)
 		speedLabel.Text = string.format("%d KM/H", math.floor(math.abs(state.speed) * 1.9))

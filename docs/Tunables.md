@@ -1,7 +1,10 @@
 # Tunables
 
 Every balance number lives in `src/shared/Config.lua`. Change it there, never in
-a system file, and the HUD, server and future tests all follow.
+a system file, and the HUD, server and future tests all follow. Part sizes and
+constraint gains (chassis 8x1.6x16, seat spacing, `Responsiveness`, force
+limits) are still hardcoded in `CarFactory`, because they are shape rather than
+balance — moving them is Slice D work if the car ever needs a second model.
 
 ## Vehicle
 
@@ -17,6 +20,7 @@ a system file, and the HUD, server and future tests all follow.
 | `hoverHeight` | 4 | Chassis centre above the road |
 | `hoverStiffness` | 9 | Spring gain — proportional only, see note |
 | `hoverMaxCorrection` | 60 | Clamp on hover velocity |
+| `hoverRayLength` | 30 | How far below the car the ground probe looks |
 | `fallAcceleration` | 140 | Drop rate with nothing underneath |
 | `outOfBoundsY` | -40 | Below this the car returns to its last gate |
 
@@ -27,11 +31,13 @@ a system file, and the HUD, server and future tests all follow.
 | `radius` | 150 | Circuit radius |
 | `segments` | 24 | Corners, and therefore checkpoint count |
 | `width` | 28 | Road width |
+| `thickness` | 2 | Road slab thickness |
 | `wallHeight` | 6 | Barrier height **from the road surface** |
+| `wallThickness` | 1 | Barrier slab thickness |
 | `gateHeight` | 14 | Checkpoint gate height |
 | `gateThickness` | 6 | Gate depth — must exceed one frame of travel |
 
-Two of those are load-bearing rather than taste:
+Three of those are load-bearing rather than taste:
 
 - **`wallHeight` is measured from the road top.** Sized from the segment centre
   the barrier tops out at 2 studs, the chassis underside hovers at 3.2, and the
@@ -48,3 +54,4 @@ Two of those are load-bearing rather than taste:
 | Setting | Value |
 |---|---|
 | `laps` | 3 |
+| `restartDelay` | 6 | Seconds the FINISH screen holds before the next race |

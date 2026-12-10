@@ -228,23 +228,18 @@ def build_room():
 
 
 def soft(obj, width=2.0, segments=4):
-    """Bevel and smooth-shade a box so it reads as a made object, not a shape."""
+    """Bevel a box so it reads as a made object. Faces stay flat: smoothing every face
+    turned each bevelled box into a balloon (found by audit)."""
     dims = [d for d in obj.dimensions if d > 0.01]
     if not dims:
         return obj
-    width = min(width, min(dims) * 0.42)
+    width = min(width, min(dims) * 0.28)
     mod = obj.modifiers.new("soft", "BEVEL")
     mod.width = width
     mod.segments = max(2, segments)
     mod.limit_method = "ANGLE"
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    for poly in obj.data.polygons:
-        poly.use_smooth = True
-    try:
-        bpy.ops.object.shade_auto_smooth(angle=math.radians(38))
-    except Exception:
-        pass
     return obj
 
 
@@ -268,25 +263,26 @@ def bevel_part(name):
 
 
 def build_bed():
-    """Bed: frame, legs, mattress, duvet with a rolled foot, sheet band, pillow,
-    headboard with rail and posts. Heights are set so the track at 61 clears the
-    bedding (duvet top 58, pillow top 64)."""
+    """Bed: frame, legs, mattress, fitted sheet, duvet with a rolled foot and a folded
+    band, two pillows, headboard with rail and posts. Duvet tops at 57, pillows at 65,
+    both under the deck at 61 and 68."""
     cx, cy = BED_X, BED_Y
     box("bed_base", (cx, cy, 18), (244, 344, 20), M["wood"])
     for i in range(4):
         box("bed_leg_%d" % i, (cx + (-104 if i % 2 else 104), cy + (-158 if i < 2 else 158), 5), (20, 20, 10), M["wood_light"])
     box("bed_mattress", (cx, cy, 36), (236, 336, 20), M["sheet"])
-    box("bed_duvet", (cx, cy + 38, 48), (240, 250, 20), M["duvet"])
-    puff(bpy.data.objects["bed_duvet"], 2)
-    cyl("bed_roll", (cx, cy + 160, 48), 9, 238, M["duvet"], axis="X")
-    box("bed_sheet_band", (cx, cy - 88, 56), (238, 46, 9), M["sheet"])
-    sphere("bed_pillow", (cx - 6, cy - 128, 60), 1.0, M["white"], scale=(62, 38, 30))
+    box("bed_sheet", (cx, cy, 44), (240, 340, 6), M["sheet"])
+    box("bed_duvet", (cx, cy + 46, 46), (242, 236, 21), M["duvet"])
+    cyl("bed_roll", (cx, cy + 160, 46), 9, 240, M["duvet"], axis="X")
+    box("bed_fold", (cx, cy - 30, 53), (242, 26, 7), M["duvet"])
+    for side in (-1, 1):
+        box("bed_pillow_%d" % side, (cx + side * 56, cy - 128, 54), (104, 56, 12), M["white"], yaw=side * 3)
     box("bed_headboard", (cx, cy - 172, 62), (250, 12, 96), M["wood"])
     cyl("bed_head_rail", (cx, cy - 172, 112), 7, 250, M["wood_light"], axis="X")
     for side in (-1, 1):
         cyl("bed_post_%d" % side, (cx + side * 118, cy - 172, 70), 6, 140, M["wood_light"])
         sphere("bed_knob_%d" % side, (cx + side * 118, cy - 172, 144), 9, M["wood"])
-        box("slipper_%d" % side, (cx + 40, cy + 200 + side * 30, 14), (70, 40, 28), M["pink"], yaw=side * 8)
+        box("slipper_%d" % side, (cx + 40, cy + 196 + side * 30, 12), (70, 40, 24), M["pink"], yaw=side * 8)
 
 
 def build_desk():
@@ -348,19 +344,25 @@ def build_dresser():
 
 
 def build_wardrobe():
-    # Front wall, in its own bay between the door and the window.
+    """Front wall bay, built as walls rather than a solid block so the route can climb
+    inside it without driving through solid geometry."""
     cx, cy = WARDROBE_X, 330.0
-    box("wardrobe_body", (cx, cy, 120), (WARDROBE_W, 66, 240), M["wood"])
-    box("wardrobe_inside", (cx, cy - 2, 120), (WARDROBE_W - 14, 58, 230), M["wall_low"])
-    box("wardrobe_top", (cx, cy, 242), (WARDROBE_W + 6, 72, 5), M["wood_light"])
+    depth = 66.0
+    box("wardrobe_back", (cx, cy + depth / 2 - 3, 120), (WARDROBE_W, 6, 240), M["wood"])
     for side in (-1, 1):
-        box("wardrobe_door_%d" % side, (cx + side * (WARDROBE_W / 2 + 3), cy - 34, 118), (5, 60, 228), M["wood_light"], yaw=side * 78)
+        box("wardrobe_side_%d" % side, (cx + side * (WARDROBE_W / 2 - 3), cy, 120), (6, depth, 240), M["wood"])
+    box("wardrobe_floor", (cx, cy, 4), (WARDROBE_W - 12, depth - 6, 8), M["wood"])
+    box("wardrobe_top", (cx, cy, 242), (WARDROBE_W + 6, 72, 5), M["wood_light"])
+    # Face frame, not swinging doors: open doors read as blades from the room cameras.
+    box("wardrobe_face_l", (cx - WARDROBE_W / 2 + 4, cy - 33, 118), (8, 4, 228), M["wood_light"])
+    box("wardrobe_face_r", (cx + WARDROBE_W / 2 - 4, cy - 33, 118), (8, 4, 228), M["wood_light"])
+    box("wardrobe_face_t", (cx, cy - 33, 232), (WARDROBE_W - 8, 4, 6), M["wood_light"])
     cyl("wardrobe_rail", (cx, cy - 4, 200), 3, WARDROBE_W - 20, M["metal"], axis="X")
     for i in range(7):
         x = cx - 90 + i * 30
         box("hanger_%d" % i, (x, cy - 4, 196), (5, 6, 16), M["metal"])
-        box("hanger_body_%d" % i, (x, cy - 4, 168), (24, 10, 44), [M["duvet"], M["red"], M["gold"], M["green"]][i % 4])
-    box("wardrobe_shelf", (cx, cy - 4, 70), (WARDROBE_W - 30, 46, 5), M["wood_light"])
+        box("hanger_body_%d" % i, (x, cy - 4, 168), (24, 10, 44), [M["duvet"], M["red"], M["gold"]][i % 3])
+    box("wardrobe_shelf", (cx - 50, cy - 4, 70), (WARDROBE_W - 130, 46, 5), M["wood_light"])
 
 
 def build_shelf():
@@ -780,49 +782,52 @@ def track_chunks():
     return [("chunk1", chunk1), ("chunk2", chunk2, False), ("chunk3", chunk3)]
 
 
-SURFACES = [
-    ("mattress", BED_X, BED_Y, 232, 332, 44),
-    ("desk top", 470, DESK_Y, 110, 170, 85),
-    ("dresser top", DRESSER_X, DRESSER_Y, 226, 70, 110),
-    ("ramp book", RAMP_X, RAMP_LOW_Y + RAMP_LEN / 2, RAMP_WIDTH, RAMP_LEN, 44),
-    ("bookshelf", 494, SHELF_Y, 44, 204, 74),
-    ("chair seat", 332, -34, 70, 70, 52),
-    ("wardrobe top", WARDROBE_X, 345, WARDROBE_W + 6, 72, 248),
-    ("floor", 0, 0, ROOM_X, ROOM_Y, 0),
-]
-
+def surfaces_from_scene():
+    """Read each ridden surface's top and footprint off the object that was built, so a
+    clearance number can never be quoted for geometry that no longer exists."""
+    todo = [
+        ("bed_mattress", "mattress"),
+        ("desk_top", "desk top"),
+        ("dresser_top", "dresser top"),
+        ("ramp_cover_t", "ramp book"),
+        ("shelf_board_1", "bookshelf"),
+        ("wardrobe_top", "wardrobe top"),
+        ("loop_plinth", "loop plinth"),
+    ]
+    rows = []
+    for name, label in todo:
+        obj = bpy.data.objects.get(name)
+        if obj is None:
+            continue
+        corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        lo = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
+        hi = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
+        rows.append((label, (lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.x - lo.x, hi.y - lo.y, hi.z))
+    rows.append(("floor", 0, 0, ROOM_X, ROOM_Y, 0))
+    return rows
 
 
 REFINE = [
-    ("bed_base", 2.0, 3), ("bed_mattress", 4.0, 4), ("bed_duvet", 4.0, 4),
-("bed_headboard", 2.0, 3), ("bed_sheet_band", 2.0, 3),
+    ("bed_base", 2.0, 3), ("bed_mattress", 3.0, 3), ("bed_sheet", 0.9, 2),
+    ("bed_duvet", 3.0, 3), ("bed_fold", 2.0, 2), ("bed_pillow_-1", 3.0, 3),
+    ("bed_pillow_1", 3.0, 3), ("bed_headboard", 2.0, 3),
     ("desk_top", 2.0, 3), ("desk_drawers", 1.5, 2), ("desk_leg_0", 1.0, 2),
-    ("desk_leg_1", 1.0, 2), ("monitor_body", 1.5, 2), ("monitor_stand", 1.0, 2),
+    ("desk_leg_1", 1.0, 2), ("monitor_body", 0.8, 2), ("monitor_stand", 1.0, 2),
     ("keyboard", 0.8, 2), ("mouse", 0.6, 2),
     ("dresser_body", 2.0, 3), ("dresser_top", 1.5, 2),
-    ("shelf_back", 1.0, 2), ("shelf_side_l", 1.0, 2), ("shelf_side_r", 1.0, 2),
-    ("wardrobe_body", 2.0, 3), ("wardrobe_top", 1.5, 2), ("wardrobe_inside", 1.0, 2),
+    ("shelf_back", 0.6, 2), ("shelf_side_l", 1.0, 2), ("shelf_side_r", 1.0, 2),
+    ("wardrobe_back", 0.8, 2), ("wardrobe_side_-1", 0.6, 2), ("wardrobe_side_1", 0.6, 2),
+    ("wardrobe_floor", 1.0, 2), ("wardrobe_top", 1.5, 2),
     ("toychest_body", 2.0, 3), ("toychest_lid", 1.5, 2),
     ("chair_seat", 3.0, 3), ("chair_back", 3.0, 3),
-    ("rug", 0.6, 2), ("rug_inner", 0.6, 2),
+    ("rug", 0.6, 2), ("rug_inner", 0.6, 2), ("loop_plinth", 1.5, 2),
 ]
-
-# duplicates removed
 for i in range(4):
     REFINE.append(("shelf_board_%d" % i, 0.8, 2))
     REFINE.append(("desk_drawer_%d" % i, 0.6, 2))
     REFINE.append(("dresser_drawer_%d" % i, 0.6, 2))
 for side in (-1, 1):
-    REFINE.append(("wardrobe_door_%d" % side, 1.2, 2))
-for i in range(3):
-    REFINE.append(("desk_drawer_%d" % i, 0.6, 2))
-    REFINE.append(("dresser_drawer_%d" % i, 0.6, 2))
-
-# duplicates removed
-for i in range(4):
-    REFINE.append(("shelf_board_%d" % i, 0.8, 2))
-    REFINE.append(("desk_drawer_%d" % i, 0.6, 2))
-    REFINE.append(("dresser_drawer_%d" % i, 0.6, 2))
+    REFINE.append(("wardrobe_door_%d" % side, 0.4, 2))
 
 
 def refine_models():
@@ -865,7 +870,7 @@ def clip_report(paths, limit=14):
 
 def audit(paths):
     rows = []
-    for name, cx, cy, sx, sy, top in SURFACES:
+    for name, cx, cy, sx, sy, top in surfaces_from_scene():
         near = []
         for _, path in paths:
             near += [p for p in path if abs(p.x - cx) <= sx / 2 and abs(p.y - cy) <= sy / 2 and top - 1 <= p.z <= top + 70]
@@ -920,6 +925,9 @@ def main(save=True):
     build_ramp_book()
 
     print('AUDIT refined models: %d' % refine_models())
+    box("loop_plinth", (LOOP_CENTRE.x, LOOP_CENTRE.y, 11), (74, 48, 22), M["metal"])
+    for side in (-1, 1):
+        box("loop_leg_%d" % side, (LOOP_CENTRE.x, LOOP_CENTRE.y + side * 30, 11), (14, 10, 22), M["rail"])
     paths = [(item[0], build_chunk(item[0], item[1], item[2] if len(item) > 2 else True)) for item in track_chunks()]
     bridges = add_bridges(paths)
     print("AUDIT bridges at crossings: %d" % bridges)

@@ -226,6 +226,25 @@ def build_room():
     box("switch", (DOOR_X + 90, hy - 6, 110), (16, 4, 24), M["white"])
 
 
+
+def soft(obj, width=2.0, segments=3):
+    """Bevel a box so it reads as a made object, not a programming shape."""
+    mod = obj.modifiers.new("soft", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return obj
+
+
+def bevel_part(name):
+    obj = bpy.data.objects.get(name)
+    if obj:
+        soft(obj, 2.0, 3)
+    return obj
+
+
 def build_bed():
     cx, cy = BED_X, BED_Y
     box("bed_base", (cx, cy, 18), (240, 340, 36), M["wood"])
@@ -237,6 +256,17 @@ def build_bed():
         box("bed_leg_%d" % i, (cx + (-100 if i % 2 else 100), cy + (-155 if i < 2 else 155), 9), (20, 20, 18), M["wood_light"])
     for side in (-1, 1):
         box("slipper_%d" % side, (cx + 40, cy + 190 + side * 30, 14), (70, 40, 28), M["pink"], yaw=side * 8)
+    # Softer, more made-looking bed: bevelled frame and bedding, a rolled duvet edge
+    # and two bed posts.
+    for part in ("bed_base", "bed_mattress", "bed_duvet", "bed_pillow", "bed_headboard"):
+        bevel_part(part)
+    soft(bpy.data.objects["bed_pillow"], 6.0, 4)
+    cyl("bed_roll", (cx, cy + 160, 52), 9, 236, M["duvet"], axis="X")
+    box("bed_fold", (cx, cy + 70, 57), (236, 34, 6), M["sheet"], tilt=0)
+    soft(bpy.data.objects["bed_fold"], 2.5, 3)
+    for side in (-1, 1):
+        cyl("bed_post_%d" % side, (cx + side * 118, cy - 178, 90), 7, 180, M["wood"])
+        sphere("bed_knob_%d" % side, (cx + side * 118, cy - 178, 182), 9, M["wood_light"])
 
 
 def build_desk():
@@ -271,7 +301,7 @@ def build_desk():
 
 
 def build_chair():
-    cx, cy = 380.0, -105.0
+    cx, cy = 332.0, -34.0
     box("chair_seat", (cx, cy, 48), (70, 70, 8), M["duvet"])
     box("chair_back", (cx, cy - 32, 82), (70, 8, 62), M["duvet"])
     box("chair_post", (cx, cy, 26), (10, 10, 44), M["metal"])
@@ -304,7 +334,7 @@ def build_wardrobe():
     box("wardrobe_inside", (cx, cy - 2, 120), (WARDROBE_W - 14, 58, 230), M["wall_low"])
     box("wardrobe_top", (cx, cy, 242), (WARDROBE_W + 6, 72, 5), M["wood_light"])
     for side in (-1, 1):
-        box("wardrobe_door_%d" % side, (cx + side * (WARDROBE_W / 2 - 8), cy - 54, 120), (5, 96, 232), M["wood_light"], yaw=side * 46)
+        box("wardrobe_door_%d" % side, (cx + side * (WARDROBE_W / 2 + 3), cy - 34, 118), (5, 60, 228), M["wood_light"], yaw=side * 78)
     cyl("wardrobe_rail", (cx, cy - 4, 200), 3, WARDROBE_W - 20, M["metal"], axis="X")
     for i in range(7):
         x = cx - 90 + i * 30
@@ -515,7 +545,7 @@ POST_SKIP = [
     (60, 190, 160, 110),
     (WARDROBE_X, 330, WARDROBE_W + 10, 80),
     (426, SHELF_Y, 55, 214),
-    (380, -105, 80, 80),
+    (332, -34, 80, 80),
     (250, 260, 100, 80),
 ]
 
@@ -672,8 +702,10 @@ def track_chunks():
         (105, 92, 14),
         (130, 96, 14),
         ring[0],
-    ], 9) + ring[1:] + catmull([
-        ring[-1],
+    ], 9) + ring[1:]
+    ring_exit = ring[-1]
+    chunk2b = catmull([
+        (ring_exit.x + DECK_WIDTH + 8, ring_exit.y - 6, 16),
         (200, 84, 14),
         (230, 52, 14),
         (250, 0, 14),
@@ -724,7 +756,7 @@ def track_chunks():
         (-330, 338, 248),
         (-355, 340, SILL_Z + 6),
     ]
-    return [("chunk1", chunk1), ("chunk2", chunk2, False), ("chunk3", chunk3)]
+    return [("chunk1", chunk1), ("chunk2", chunk2, False), ("chunk2b", chunk2b, False), ("chunk3", chunk3)]
 
 
 SURFACES = [
@@ -733,7 +765,7 @@ SURFACES = [
     ("dresser top", DRESSER_X, DRESSER_Y, 226, 70, 110),
     ("ramp book", RAMP_X, RAMP_LOW_Y + RAMP_LEN / 2, RAMP_WIDTH, RAMP_LEN, 44),
     ("bookshelf", 494, SHELF_Y, 44, 204, 74),
-    ("chair seat", 380, -105, 70, 70, 52),
+    ("chair seat", 332, -34, 70, 70, 52),
     ("wardrobe top", WARDROBE_X, 345, WARDROBE_W + 6, 72, 248),
     ("floor", 0, 0, ROOM_X, ROOM_Y, 0),
 ]
@@ -837,7 +869,8 @@ def main(save=True):
         render("top", (0, 0, 1050), (0, 0, 0), ortho=1180, res=(920, 760)),
         render("overview", (-420, 330, 300), (0, -120, 40), lens=24),
         render("book", (110, 90, 120), (0, -80, 30), lens=28),
-        render("loop", (320, 210, 160), (150, 95, 60), lens=28),
+        render("loop", (300, 300, 190), (150, 95, 50), lens=26),
+        render("wardrobe", (60, 90, 210), (-200, 350, 165), lens=26),
     ]
 
     for row in audit(paths):

@@ -155,11 +155,13 @@ the shape, not the tuning.
   sits `HoverClearance = 0.12` above the road it is on, measured from the hull's own
   half-height — measured in Studio as 0.12 studs (it used to be 0.53, which read as
   floating).
-- **One nose convention, everywhere.** The model's nose is its local -Z, so a
-  body CFrame looks *away* from travel (`lookAt(p, p - forward)`), travel is the
-  body's +Z, and every start CFrame has +Z down the track. Two places disagreed
-  with this and the first drive on the new circuit left the line backwards and
-  fell out of the room; both are fixed. Do not flip one without measuring travel.
+- **`body.CFrame.LookVector` is the travel direction.** The car is set with
+  `CFrame.lookAt(ridePosition, ridePosition + forward, up)`, so the body looks down
+  the track and the chase camera — which sits on the body's own +Z — is behind it.
+  W sends throttle +1 and must move the car along `LookVector`. This was flipped
+  once to "look away from travel" and W read as reverse on the spot: the camera
+  ended up in front of the car. Check it in one number after any change here:
+  `LookVector:Dot((gate2.Position - body.Position).Unit)` ≈ 1.
 - The car rides the surface: **up** is state, not a constant. A ray cast along the
   car's own up finds the road, the nose is carried around by the same rotation that
   carries up, so the same code climbs ramps, banks and the vertical loop (inside the

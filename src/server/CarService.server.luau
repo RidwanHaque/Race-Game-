@@ -152,8 +152,10 @@ local function build(): Chassis?
 		model = model,
 		body = body,
 		driverSeat = driverSeat :: Seat,
-		-- The model's nose is its local -Z, so travel is the body's +Z.
-		forward = body.CFrame.ZVector,
+		-- Travel is opposite the body's +Z: `lookAt` aims local -Z at its target, and
+		-- that -Z is the travel direction (and the nose). The chase camera sits on
+		-- +Z, which is therefore behind the car.
+		forward = -body.CFrame.ZVector,
 		velocity = Vector3.zero,
 		up = body.CFrame.YVector,
 		-- Measured, not assumed: this is the number that decides whether the car
@@ -556,16 +558,18 @@ local function step(delta: number)
 		-- Ride the surface: belly `HoverClearance` above the road, along its normal.
 		local ridePosition = ground.Position + targetUp * (chassis.halfHeight + CAR.HoverClearance)
 		ridePosition = keepOnRoad(ground.Instance, chassis, ridePosition)
-		-- The model's nose is local -Z, so the CFrame looks *away* from travel:
-		-- lookAt aims local +Z at the target, and that has to be the tail.
-		body.CFrame = CFrame.lookAt(ridePosition, ridePosition - forward, chassis.up)
+		-- `lookAt` aims the CFrame's -Z at the target, so the look target is put ahead
+		-- of the car: that makes -Z the travel direction, the nose lead and the chase
+		-- camera (which sits on +Z) sit behind. Driving `- forward` here put the
+		-- camera in front of the car, and W read as reverse.
+		body.CFrame = CFrame.lookAt(ridePosition, ridePosition + forward, chassis.up)
 	else
 		-- Airborne: keep the line and fall, but not faster than the ground probe can
 		-- see: at 20 steps a second a 400 studs/s fall moves 20 studs per step and
 		-- the probe reaches 31.
 		local falling = chassis.velocity.Y - 220 * stepSeconds
 		chassis.velocity += Vector3.new(0, math.max(falling, -400) - chassis.velocity.Y, 0)
-		body.CFrame = CFrame.lookAt(moved, moved - forward, chassis.up)
+		body.CFrame = CFrame.lookAt(moved, moved + forward, chassis.up)
 	end
 
 	-- Out of the room: back to the last gate. Without this one bad exit from
@@ -601,7 +605,7 @@ if car then
 	local function syncToBody()
 		local chassis = car
 		if chassis and chassis.velocity.Magnitude < 0.5 then
-			chassis.forward = chassis.body.CFrame.ZVector
+			chassis.forward = -chassis.body.CFrame.ZVector
 			chassis.up = chassis.body.CFrame.YVector
 		end
 	end

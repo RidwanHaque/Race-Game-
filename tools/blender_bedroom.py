@@ -18,10 +18,10 @@ ROOM_Y = 720.0
 ROOM_Z = 260.0
 WALL = 10.0
 
-DECK_WIDTH = 34.0
-DECK_THICK = 4.0
-RAIL_HEIGHT = 7.0
-RAIL_THICK = 2.4
+DECK_WIDTH = 26.0
+DECK_THICK = 3.0
+RAIL_HEIGHT = 6.0
+RAIL_THICK = 2.0
 
 DOOR_X = 40.0
 DOOR_W = 100.0
@@ -411,13 +411,15 @@ LOOP_CENTRE = Vector((120.0, 100.0, 0.0))
 LOOP_RADIUS = 52.0
 
 
-def ring_points(centre, radius, count, twist=0.0):
-    """A full vertical loop: enter at the bottom heading +Y, invert at the top."""
+def ring_points(centre, radius, count, twist=0.0, floor_z=14.0):
+    """A full vertical loop: enter at the bottom heading +Y, invert at the top.
+    The bottom of the ring sits at `floor_z`, which is where the entry lane is, so
+    the ring never folds into its own approach."""
     pts = []
     for i in range(count):
         t = -math.pi / 2 + (2 * math.pi) * i / (count - 1)
         x = centre.x + twist * (i / (count - 1) - 0.5)
-        pts.append(Vector((x, centre.y - radius * math.cos(t) * 1.0 + 0.0, centre.z + radius + radius * math.sin(t))))
+        pts.append(Vector((x, centre.y + radius * math.cos(t), floor_z + radius + radius * math.sin(t))))
     return pts
 
 
@@ -436,29 +438,54 @@ def catmull(points, per_span=9):
     return out
 
 
-def add_ribbon(name, path, offset, height, width, material, closed=False):
+def frames_along(path):
+    """One (position, right, up) frame per sample, carried along the path.
+
+    Building the frame from `tangent cross worldUp` at every sample is what made the
+    old mesh warp: the cross product swings hard on steep track and collapses on the
+    loop. Here the frame is rotated by the smallest turn that takes one sample's
+    tangent to the next, so the deck twists only as much as the track really turns.
+    """
     n = len(path)
+    tangents = []
+    for i in range(n):
+        t = path[min(i + 1, n - 1)] - path[max(i - 1, 0)]
+        tangents.append(t.normalized() if t.length > 1e-6 else Vector((0, 1, 0)))
+    up = Vector((0, 0, 1))
+    up = up - tangents[0] * up.dot(tangents[0])
+    if up.length < 1e-5:
+        up = Vector((1, 0, 0))
+    up.normalize()
+    right = tangents[0].cross(up).normalized()
+    frames = []
+    prev = tangents[0]
+    for i in range(n):
+        q = prev.rotation_difference(tangents[i])
+        right = (q @ right).normalized()
+        up = (q @ up).normalized()
+        up = up - tangents[i] * up.dot(tangents[i])
+        if up.length < 1e-5:
+            up = Vector((0, 0, 1))
+        up.normalize()
+        right = tangents[i].cross(up).normalized()
+        frames.append((path[i], right, up))
+        prev = tangents[i]
+    return frames
+
+
+def add_ribbon(name, frames, offset, height, width, material):
+    n = len(frames)
     verts, faces = [], []
     for i in range(n):
-        if closed:
-            tangent = path[(i + 1) % n] - path[(i - 1) % n]
-        else:
-            tangent = path[min(i + 1, n - 1)] - path[max(i - 1, 0)]
-        if tangent.length < 1e-6:
-            tangent = Vector((1, 0, 0))
-        right = tangent.normalized().cross(Vector((0, 0, 1)))
-        if right.length < 1e-5:
-            right = Vector((1, 0, 0))
-        right.normalize()
-        p = path[i] + right * offset
-        up = Vector((0, 0, height))
-        a = p - right * (width / 2)
-        b = p + right * (width / 2)
-        verts += [tuple(a), tuple(b), tuple(a + up), tuple(b + up)]
-    span = n if closed else n - 1
-    for i in range(span):
-        j = (i + 1) % n
-        base, nxt = i * 4, j * 4
+        p, right, up = frames[i]
+        centre = p + right * offset
+        a = centre - right * (width / 2)
+        b = centre + right * (width / 2)
+        a2 = a + up * height
+        b2 = b + up * height
+        verts += [tuple(a), tuple(b), tuple(a2), tuple(b2)]
+    for i in range(n - 1):
+        base, nxt = i * 4, (i + 1) * 4
         faces += [
             (base + 2, base + 3, nxt + 3, nxt + 2),
             (base, nxt, nxt + 2, base + 2),
@@ -498,33 +525,23 @@ def add_support(name, point, material):
     box("%s_post" % name, (point.x, point.y, height / 2), (5, 5, height), material)
 
 
-def build_chunk(name, points, closed=False):
+def build_chunk(name, points):
     path = catmull(points, 9)
     # The spline can dip a stud below the control points; the deck never goes
     # under the floor.
     for p in path:
         p.z = max(p.z, 12.0)
     n = len(path)
+    frames = frames_along(path)
     verts, faces = [], []
     for i in range(n):
-        if closed:
-            tangent = path[(i + 1) % n] - path[(i - 1) % n]
-        else:
-            tangent = path[min(i + 1, n - 1)] - path[max(i - 1, 0)]
-        if tangent.length < 1e-6:
-            tangent = Vector((1, 0, 0))
-        right = tangent.normalized().cross(Vector((0, 0, 1)))
-        if right.length < 1e-5:
-            right = Vector((1, 0, 0))
-        right.normalize()
-        p = path[i]
+        p, right, up = frames[i]
         a = p - right * (DECK_WIDTH / 2)
         b = p + right * (DECK_WIDTH / 2)
-        verts += [tuple(a), tuple(b), tuple(a - Vector((0, 0, DECK_THICK))), tuple(b - Vector((0, 0, DECK_THICK)))]
-    span = n if closed else n - 1
-    for i in range(span):
-        j = (i + 1) % n
-        base, nxt = i * 4, j * 4
+        down = up * -DECK_THICK
+        verts += [tuple(a), tuple(b), tuple(a + down), tuple(b + down)]
+    for i in range(n - 1):
+        base, nxt = i * 4, (i + 1) * 4
         faces += [
             (base, nxt, nxt + 1, base + 1),
             (base + 2, base + 3, nxt + 3, nxt + 2),
@@ -539,8 +556,8 @@ def build_chunk(name, points, closed=False):
     obj.data.materials.append(M["track"])
     MADE.append(obj)
     for side in (-1, 1):
-        add_ribbon(name + "_rail%d" % side, path, side * (DECK_WIDTH / 2 + RAIL_THICK / 2), RAIL_HEIGHT, RAIL_THICK, M["rail"], closed)
-        add_ribbon(name + "_cap%d" % side, path, side * (DECK_WIDTH / 2 + RAIL_THICK / 2), RAIL_HEIGHT + 0.7, 1.6, M["cap"], closed)
+        add_ribbon(name + "_rail%d" % side, frames, side * (DECK_WIDTH / 2 + RAIL_THICK / 2), RAIL_HEIGHT, RAIL_THICK, M["rail"])
+        add_ribbon(name + "_cap%d" % side, frames, side * (DECK_WIDTH / 2 + RAIL_THICK / 2), RAIL_HEIGHT + 0.6, 1.3, M["cap"])
     # Posts under the elevated parts, so the deck reads as held up. Posts never go
     # through furniture: that furniture carries the deck instead.
     for i in range(6, n - 6, 9):
@@ -603,14 +620,17 @@ def track_chunks():
     ]
     chunk4 = [  # chair landing, chair back kicker, floor, the vertical loop, floor right
         (205, -110, 56),
-        (214, -96, 54),
-        (212, -70, 40),
-        (204, -44, 22),
-        (190, -14, 14),
-        (172, 16, 14),
-        (156, 44, 14),
-        (148, 62, 14),
-    ] + ring_points(LOOP_CENTRE, LOOP_RADIUS, 26, twist=26) + [
+        (214, -96, 62),
+        (212, -70, 44),
+        (204, -46, 26),
+        (188, -24, 16),
+        (160, -6, 14),
+        (132, 12, 14),
+        (116, 44, 14),
+        (105, 76, 14),
+        # straight in, heading +Y, so the loop has no kink at its base
+        (LOOP_CENTRE.x - 17, LOOP_CENTRE.y - 24, 14),
+    ] + ring_points(LOOP_CENTRE, LOOP_RADIUS, 30, twist=34) + [
         (150, 138, 14),
         (170, 168, 14),
         (200, 190, 24),
@@ -627,8 +647,7 @@ def track_chunks():
         (244, 24, 36),
         (236, -6, 16),
         (232, -50, 14),
-        (230, -50, 14),
-        # front of the room, up the right of the window
+        # back wall, then up the left of the room in front of the bed
         (222, -100, 14),
         (214, -150, 14),
         (208, -190, 14),
@@ -638,24 +657,62 @@ def track_chunks():
         (150, -320, 14),
         (110, -330, 14),
         (70, -320, 14),
-        (40, -290, 14),
-        (30, -250, 14),
-        (20, 40, 14),
-        (12, 160, 14),
-        (6, 250, 18),
-        (2, 290, 34),
-        (0, 320, 70),
-        (0, 330, 120),
-        (0, 330, 180),
-        (2, 330, 220),
-        (6, 328, 244),
-        (12, 322, 254),
+        (30, -290, 14),
+        (-20, -240, 14),
+        (-70, -190, 14),
+        (-110, -140, 14),
+        (-150, -80, 14),
+        (-178, -20, 14),
+        (-196, 50, 14),
+        (-220, 130, 14),
+        (-232, 200, 16),
+        (-210, 255, 26),
+        (-150, 288, 40),
+        (-80, 300, 60),
+        (-20, 312, 90),
+        (0, 322, 130),
+        (0, 330, 170),
+        (0, 330, 205),
+        (2, 330, 232),
+        (6, 328, 250),
+        (12, 322, 256),
         (18, 306, 242),
         (30, 300, 242),
         # through the hoop above the door, then the jump to the start sill
         (DOOR_X, 296, SILL_Z + 2),
     ]
     return [("chunk1", chunk1), ("chunk2", chunk2), ("chunk3", chunk3), ("chunk4", chunk4), ("chunk5", chunk5)]
+
+
+def add_bridges(paths):
+    """Where two lanes cross at different heights, hang the upper one from a beam so
+    the crossing reads as a bridge instead of two decks floating through each other."""
+    made = 0
+    for ai in range(len(paths)):
+        for bi in range(ai, len(paths)):
+            path_a = paths[ai][1]
+            path_b = paths[bi][1]
+            hit = 0
+            for i in range(0, len(path_a), 3):
+                if hit >= 2:
+                    break
+                pa = path_a[i]
+                for j in range(0, len(path_b), 3):
+                    if ai == bi and abs(i - j) < 30:
+                        continue
+                    pb = path_b[j]
+                    if abs(pa.x - pb.x) < 15 and abs(pa.y - pb.y) < 15 and abs(pa.z - pb.z) > 9:
+                        upper = pa if pa.z > pb.z else pb
+                        box("bridge_%d_%d_%d" % (ai, bi, i), (upper.x, upper.y, upper.z - 9),
+                            (DECK_WIDTH + 10, 7, 4), M["wood_light"])
+                        for side in (-1, 1):
+                            box("bridge_post_%d_%d_%d_%d" % (ai, bi, i, side),
+                                (upper.x, upper.y + side * (DECK_WIDTH / 2 + 2), upper.z / 2),
+                                (4, 4, upper.z), M["metal"])
+                        made += 1
+                        hit += 1
+                        break
+    return made
 
 
 # --------------------------------------------------------------------------- audit
@@ -727,6 +784,8 @@ def main(save=True):
     build_ramp_book()
 
     paths = [(name, build_chunk(name, points)) for name, points in track_chunks()]
+    bridges = add_bridges(paths)
+    print("AUDIT bridges at crossings: %d" % bridges)
 
     sun_data = bpy.data.lights.new("Sun", type="SUN")
     sun_data.energy = 3.2

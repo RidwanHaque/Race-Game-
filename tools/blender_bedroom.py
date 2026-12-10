@@ -290,11 +290,11 @@ def build_dresser():
     box("dresser_top", (cx, cy, 106), (226, 70, 4), M["wood_light"])
     box("mirror", (cx - 40, cy - 20, 180), (90, 6, 120), M["screen"])
     box("mirror_frame", (cx - 40, cy - 22, 180), (102, 4, 132), M["wood_light"])
-    box("robot_body", (cx + 50, cy, 118), (18, 14, 18), M["red"])
-    box("robot_head", (cx + 50, cy, 134), (13, 12, 12), M["metal"])
+    box("robot_body", (cx - 80, cy, 118), (18, 14, 18), M["red"])
+    box("robot_head", (cx - 80, cy, 134), (13, 12, 12), M["metal"])
     for side in (-1, 1):
-        box("robot_arm_%d" % side, (cx + 50 + side * 13, cy, 118), (6, 8, 16), M["red"])
-    cyl("piggy", (cx + 95, cy, 116), 10, 14, M["pink"])
+        box("robot_arm_%d" % side, (cx - 80 + side * 13, cy, 118), (6, 8, 16), M["red"])
+    cyl("piggy", (cx + 100, cy - 22, 116), 10, 14, M["pink"])
 
 
 def build_wardrobe():
@@ -333,7 +333,7 @@ def build_shelf():
 def build_toys():
     box("toychest_body", (60, 190, 30), (150, 100, 60), M["teal"])
     box("toychest_lid", (60, 190, 62), (156, 106, 8), M["gold"])
-    sphere("beanbag", (-100, -270, 28), 50, M["rug_a"], scale=(1.1, 1.0, 0.6))
+    sphere("beanbag", (-170, 150, 28), 50, M["rug_a"], scale=(1.1, 1.0, 0.6))
     box("teddy_body", (-230, -60, 66), (26, 22, 30), M["wood_light"])
     box("teddy_head", (-230, -60, 88), (20, 19, 19), M["wood_light"])
     for side in (-1, 1):
@@ -350,10 +350,10 @@ def build_toys():
     cyl("telescope_body", (tx, ty, 84), 9, 60, M["white"], axis="Y", yaw=20)
     cyl("telescope_lens", (tx, ty - 30, 84), 11, 8, M["screen"], axis="Y")
     # Laundry basket between the wardrobe and the window.
-    cyl("laundry_basket", (100, 320, 40), 40, 80, M["white"])
-    cyl("laundry_inside", (100, 320, 42), 35, 78, M["wall_low"])
+    cyl("laundry_basket", (150, 300, 40), 40, 80, M["white"])
+    cyl("laundry_inside", (150, 300, 42), 35, 78, M["wall_low"])
     for i in range(5):
-        sphere("laundry_%d" % i, (90 + i * 8, 310 + (i % 3) * 12, 76), 12, [M["duvet"], M["red"], M["sheet"], M["gold"], M["teal"]][i])
+        sphere("laundry_%d" % i, (140 + i * 8, 290 + (i % 3) * 12, 76), 12, [M["duvet"], M["red"], M["sheet"], M["gold"], M["teal"]][i])
     # Guitar on the left wall, clear of the bed.
     gx, gy = -520.0, 100.0
     box("guitar_body", (gx, gy, 46), (16, 64, 84), M["wood_light"], tilt=8)
@@ -378,8 +378,8 @@ def build_toys():
     for i in range(2):
         box("sneaker_%d" % i, (-470 + i * 40, 30, 10), (22, 40, 20), M["white"], yaw=i * 20)
     cyl("bin", (-510, -240, 40), 26, 80, M["metal"])
-    cyl("plant_pot", (500, 200, 20), 22, 40, M["gold"])
-    box("plant_leaves", (500, 200, 60), (40, 40, 44), M["green"])
+    cyl("plant_pot", (520, 340, 20), 22, 40, M["gold"])
+    box("plant_leaves", (520, 340, 60), (40, 40, 44), M["green"])
     for i in range(5):
         box("book_floor_%d" % i, (-160 + i * 14, 250, 8 + (i % 2) * 12), (42, 34, 12),
             [M["red"], M["teal"], M["gold"]][i % 3], yaw=i * 23)
@@ -416,7 +416,7 @@ def build_ramp_book():
 
 # --------------------------------------------------------------------------- track
 LOOP_CENTRE = Vector((150.0, 95.0, 0.0))
-LOOP_RADIUS = 52.0
+LOOP_RADIUS = 70.0
 LOOP_YAW = 90.0
 
 
@@ -524,7 +524,10 @@ def add_support(name, point, material):
     for cx, cy, sx, sy in POST_SKIP:
         if abs(point.x - cx) <= sx / 2 and abs(point.y - cy) <= sy / 2:
             return
-    if abs(point.x - LOOP_CENTRE.x) < LOOP_RADIUS + 20 and abs(point.y - LOOP_CENTRE.y) < LOOP_RADIUS + 20:
+    # Nothing inside the loop hole: posts there read as a cage.
+    dx = abs(point.x - LOOP_CENTRE.x)
+    dy = abs(point.y - LOOP_CENTRE.y)
+    if dx < LOOP_RADIUS + 14 and dy < LOOP_RADIUS + 14 and point.z < 2 * LOOP_RADIUS + 20:
         return
     height = point.z - DECK_THICK
     if height < 22:
@@ -532,8 +535,8 @@ def add_support(name, point, material):
     box("%s_post" % name, (point.x, point.y, height / 2), (5, 5, height), material)
 
 
-def build_chunk(name, points):
-    path = catmull(points, 9)
+def build_chunk(name, points, smooth=True):
+    path = catmull(points, 9) if smooth else [Vector(p) for p in points]
     for p in path:
         p.z = max(p.z, 12.0)
     n = len(path)
@@ -586,6 +589,10 @@ def add_bridges(paths):
                     pb = path_b[j]
                     if abs(pa.x - pb.x) < 15 and abs(pa.y - pb.y) < 15 and abs(pa.z - pb.z) > 9:
                         upper = pa if pa.z > pb.z else pb
+                        if (abs(upper.x - LOOP_CENTRE.x) < LOOP_RADIUS + 14
+                                and abs(upper.y - LOOP_CENTRE.y) < LOOP_RADIUS + 14
+                                and upper.z < 2 * LOOP_RADIUS + 20):
+                            continue
                         box("bridge_%d_%d_%d" % (ai, bi, i), (upper.x, upper.y, upper.z - 9),
                             (DECK_WIDTH + 10, 7, 4), M["wood_light"])
                         for side in (-1, 1):
@@ -602,7 +609,7 @@ def track_chunks():
     launch = ramp_top(RAMP_LOW_Y + RAMP_LEN)
 
     chunk1 = [  # door, down the door, up the bed, across it, dresser, down, floor, book, launch
-        (DOOR_X, 376, SILL_Z),
+        (DOOR_X, 376, SILL_Z + 4),
         (DOOR_X, 340, 218),
         (DOOR_X - 6, 300, 176),
         (DOOR_X - 14, 262, 130),
@@ -615,15 +622,15 @@ def track_chunks():
         (BED_X - 76, 84, 18),
         (BED_X - 66, 56, 30),
         (BED_X - 58, 28, 42),
-        (BED_X - 54, 4, 47),
+        (BED_X - 54, 4, 58),
         # across the bed
-        (BED_X - 50, -60, 48),
-        (BED_X - 44, -140, 48),
-        (BED_X - 38, -220, 48),
-        (BED_X - 20, -290, 48),
-        (BED_X + 40, -330, 48),
-        (BED_X + 100, -330, 48),
-        (BED_X + 140, -310, 42),
+        (BED_X - 50, -60, 62),
+        (BED_X - 44, -140, 62),
+        (BED_X - 38, -220, 62),
+        (BED_X - 20, -290, 68),
+        (BED_X + 40, -330, 68),
+        (BED_X + 100, -330, 62),
+        (BED_X + 140, -310, 58),
         (BED_X + 155, -286, 30),
         (BED_X + 160, -258, 18),
         (BED_X + 160, -230, 14),
@@ -633,15 +640,16 @@ def track_chunks():
         (90, -272, 22),
         (150, -290, 30),
         (200, -300, 42),
-        (240, -312, 60),
-        (265, -326, 86),
+        (245, -300, 62),
+        (270, -296, 88),
+        (295, -305, 106),
         # across the dresser top
-        (300, -340, 115),
-        (340, -345, 115),
-        (390, -344, 115),
+        (300, -340, 118),
+        (340, -345, 118),
+        (390, -344, 118),
         # off the dresser, down its front
-        (415, -326, 100),
-        (422, -300, 72),
+        (420, -308, 112),
+        (428, -292, 76),
         (415, -274, 46),
         (398, -250, 26),
         (375, -228, 16),
@@ -652,17 +660,20 @@ def track_chunks():
         (80, -176, 14),
         (30, -160, 14),
         # up the big book, then launch
-        (RAMP_X, RAMP_LOW_Y, ramp_top(RAMP_LOW_Y) + 6),
-        (RAMP_X, RAMP_LOW_Y + 40, ramp_top(RAMP_LOW_Y + 40) + 6),
-        (RAMP_X, RAMP_LOW_Y + RAMP_LEN, launch + 6),
+        (RAMP_X, RAMP_LOW_Y, ramp_top(RAMP_LOW_Y) + 10),
+        (RAMP_X, RAMP_LOW_Y + 40, ramp_top(RAMP_LOW_Y + 40) + 10),
+        (RAMP_X, RAMP_LOW_Y + RAMP_LEN, launch + 10),
     ]
-    chunk2 = [  # land, through the loop, chair, up to the desk, off the desk
+    ring = ring_points(LOOP_CENTRE, LOOP_RADIUS, 40, twist=34, yaw=LOOP_YAW)
+    chunk2 = catmull([
         (RAMP_X, RAMP_LOW_Y + RAMP_LEN + 88, 16),
         (30, 62, 14),
         (70, 78, 14),
         (105, 92, 14),
         (130, 96, 14),
-    ] + ring_points(LOOP_CENTRE, LOOP_RADIUS, 30, twist=34, yaw=LOOP_YAW) + [
+        ring[0],
+    ], 9) + ring[1:] + catmull([
+        ring[-1],
         (200, 84, 14),
         (230, 52, 14),
         (250, 0, 14),
@@ -671,15 +682,15 @@ def track_chunks():
         (320, -132, 40),
         (352, -124, 57),
         (376, -112, 67),
-        (386, -128, 72),
-        (400, -150, 80),
-        (428, -170, 87),
-        (456, -174, 89),
-        (482, -162, 89),
-        (500, -140, 89),
-        (512, -112, 78),
+        (392, -124, 88),
+        (400, -150, 92),
+        (428, -170, 96),
+        (456, -174, 96),
+        (482, -162, 96),
+        (500, -140, 96),
+        (512, -112, 88),
         (518, -82, 58),
-    ]
+    ], 9)
     chunk3 = [  # floor, shelf ramp, shelf, front wall, wardrobe, hoop
         (520, -48, 22),
         (522, -10, 14),
@@ -713,7 +724,7 @@ def track_chunks():
         (-330, 338, 248),
         (-355, 340, SILL_Z + 6),
     ]
-    return [("chunk1", chunk1), ("chunk2", chunk2), ("chunk3", chunk3)]
+    return [("chunk1", chunk1), ("chunk2", chunk2, False), ("chunk3", chunk3)]
 
 
 SURFACES = [
@@ -726,6 +737,30 @@ SURFACES = [
     ("wardrobe top", WARDROBE_X, 345, WARDROBE_W + 6, 72, 248),
     ("floor", 0, 0, ROOM_X, ROOM_Y, 0),
 ]
+
+
+def clip_report(paths, limit=14):
+    """Name every prop the deck runs through. A sample inside a prop's box is a clip."""
+    track = set()
+    for name, _ in paths:
+        for suffix in ("_deck", "_rail1", "_rail-1", "_cap1", "_cap-1"):
+            track.add(name + suffix)
+    boxes = []
+    for obj in MADE:
+        if obj.name in track or obj.name.endswith("_post") or obj.name.startswith("bridge"):
+            continue
+        corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        lo = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
+        hi = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
+        boxes.append((obj.name, lo, hi))
+    hits = {}
+    for _, path in paths:
+        for p in path[::3]:
+            for name, lo, hi in boxes:
+                if lo.x - 1 < p.x < hi.x + 1 and lo.y - 1 < p.y < hi.y + 1 and lo.z - 1 < p.z < hi.z + 1:
+                    hits[name] = hits.get(name, 0) + 1
+    ranked = sorted(hits.items(), key=lambda kv: -kv[1])[:limit]
+    return ["%s: %d deck samples inside it" % (name, count) for name, count in ranked]
 
 
 def audit(paths):
@@ -784,7 +819,7 @@ def main(save=True):
     build_toys()
     build_ramp_book()
 
-    paths = [(name, build_chunk(name, points)) for name, points in track_chunks()]
+    paths = [(item[0], build_chunk(item[0], item[1], item[2] if len(item) > 2 else True)) for item in track_chunks()]
     bridges = add_bridges(paths)
     print("AUDIT bridges at crossings: %d" % bridges)
 
@@ -807,6 +842,8 @@ def main(save=True):
 
     for row in audit(paths):
         print("AUDIT " + row)
+    for row in clip_report(paths):
+        print("CLIP " + row)
     gaps = []
     chunks = track_chunks()
     for i in range(len(chunks)):

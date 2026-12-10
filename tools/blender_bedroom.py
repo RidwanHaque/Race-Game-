@@ -1,7 +1,7 @@
 """Bedroom Grand Prix: the room and the track, built from scratch in Blender.
 
-Units are studs, Z up. The room is 620 x 720 x 260. The track is a chain of open
-chunks; the gap between two chunks is an airtime jump. Run inside Blender 5.3:
+Units are studs, Z up. Room is 900 x 720 x 260 so each point of interest owns a zone.
+The track is three chunks; every gap between chunks is an airtime jump. Run with:
 
     blender --background --python tools/blender_bedroom.py
 
@@ -13,7 +13,7 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-ROOM_X = 620.0
+ROOM_X = 900.0
 ROOM_Y = 720.0
 ROOM_Z = 260.0
 WALL = 10.0
@@ -23,12 +23,29 @@ DECK_THICK = 3.0
 RAIL_HEIGHT = 6.0
 RAIL_THICK = 2.0
 
-DOOR_X = 40.0
+# Zones along the front wall (y = +360): door on the left, wardrobe in the middle,
+# window on the right. Nothing shares a footprint.
+DOOR_X = -380.0
 DOOR_W = 100.0
 DOOR_H = 210.0
-SILL_Z = DOOR_H + 28.0  # 238: the start line sits on top of the door frame
+SILL_Z = DOOR_H + 28.0
 
-# --------------------------------------------------------------------------- helpers
+WARDROBE_X = -150.0
+WARDROBE_W = 240.0
+
+WINDOW_X = 180.0
+WINDOW_W = 150.0
+
+# Right wall: desk at the back, bookshelf at the front, a gap between them.
+DESK_Y = -200.0
+SHELF_Y = 170.0
+
+# Back wall: bed on the left, dresser on the right.
+BED_X = -310.0
+BED_Y = -180.0
+DRESSER_X = 70.0
+DRESSER_Y = -322.0
+
 M = {}
 MATERIALS = {
     "wall": ((0.80, 0.85, 0.87), 0.7),
@@ -119,12 +136,15 @@ def cyl(name, centre, radius, depth, material, axis="Z", yaw=0.0):
     return obj
 
 
-def torus(name, centre, major, minor, material):
+def torus(name, centre, major, minor, material, axis="Y"):
     bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, location=centre,
                                      major_segments=32, minor_segments=10)
     obj = bpy.context.active_object
     obj.name = name
-    obj.rotation_euler = (math.radians(90), 0, 0)
+    if axis == "Y":
+        obj.rotation_euler = (math.radians(90), 0, 0)
+    elif axis == "X":
+        obj.rotation_euler = (0, math.radians(90), 0)
     obj.data.materials.append(material)
     MADE.append(obj)
     return obj
@@ -141,7 +161,6 @@ def sphere(name, centre, radius, material, scale=(1, 1, 1)):
 
 
 def book(prefix, width, depth, thickness, colour, matrix):
-    """A closed book. Covers sandwich a page block; thickness runs along local Z."""
     cover_t = max(2.5, thickness * 0.16)
     slab(prefix + "_cover_b", (width, depth, cover_t), matrix @ Matrix.Translation((0, 0, -thickness / 2 + cover_t / 2)), colour)
     slab(prefix + "_cover_t", (width, depth, cover_t), matrix @ Matrix.Translation((0, 0, thickness / 2 - cover_t / 2)), colour)
@@ -160,14 +179,14 @@ def build_room():
     ):
         box(name, centre, size, M["wall"])
     for name, centre, size in (
-        ("base_back", (0, -hy + 3, 16), (ROOM_X, 6, 24)),
-        ("base_front", (0, hy - 3, 16), (ROOM_X, 6, 24)),
-        ("base_left", (-hx + 3, 0, 16), (6, ROOM_Y, 24)),
-        ("base_right", (hx - 3, 0, 16), (6, ROOM_Y, 24)),
+        ("base_back", (0, -hy + 3, 12), (ROOM_X, 6, 24)),
+        ("base_front", (0, hy - 3, 12), (ROOM_X, 6, 24)),
+        ("base_left", (-hx + 3, 0, 12), (6, ROOM_Y, 24)),
+        ("base_right", (hx - 3, 0, 12), (6, ROOM_Y, 24)),
     ):
         box(name, centre, size, M["wall_low"])
 
-    # Door on the front wall: the start line sits on its frame.
+    # Door: the start line sits on top of its frame.
     box("door_frame_l", (DOOR_X - DOOR_W / 2 - 8, hy - 3, DOOR_H / 2 + 8), (16, 16, DOOR_H + 16), M["wood"])
     box("door_frame_r", (DOOR_X + DOOR_W / 2 + 8, hy - 3, DOOR_H / 2 + 8), (16, 16, DOOR_H + 16), M["wood"])
     box("door_lintel", (DOOR_X, hy - 3, DOOR_H + 14), (DOOR_W + 48, 16, 16), M["wood"])
@@ -175,89 +194,84 @@ def build_room():
     box("door_panel", (DOOR_X + 118, hy - 34, DOOR_H / 2), (140, 8, DOOR_H - 6), M["wood_light"])
     box("door_knob", (DOOR_X + 62, hy - 42, 96), (8, 8, 8), M["metal"])
 
-    # Window beside the door.
-    win_x = 190.0
-    box("window_glass", (win_x, hy - 4, 160), (150, 6, 130), M["screen"])
-    box("window_sill", (win_x, hy - 14, 88), (170, 22, 10), M["white"])
-    box("window_top", (win_x, hy - 14, 230), (170, 22, 10), M["white"])
+    # Window in its own zone on the right of the front wall.
+    box("window_glass", (WINDOW_X, hy - 4, 160), (WINDOW_W, 6, 130), M["screen"])
+    box("window_sill", (WINDOW_X, hy - 14, 88), (WINDOW_W + 20, 22, 10), M["white"])
+    box("window_top", (WINDOW_X, hy - 14, 230), (WINDOW_W + 20, 22, 10), M["white"])
     for i in range(2):
-        box("mullion_%d" % i, (win_x - 75 + i * 150, hy - 6, 160), (6, 8, 130), M["white"])
-    box("mullion_h", (win_x, hy - 6, 160), (150, 8, 6), M["white"])
+        box("mullion_%d" % i, (WINDOW_X - WINDOW_W / 2 + i * WINDOW_W, hy - 6, 160), (6, 8, 130), M["white"])
+    box("mullion_h", (WINDOW_X, hy - 6, 160), (WINDOW_W, 8, 6), M["white"])
     for side in (-1, 1):
-        box("curtain_%d" % side, (win_x + side * 92, hy - 26, 168), (44, 16, 184), M["duvet"])
+        box("curtain_%d" % side, (WINDOW_X + side * (WINDOW_W / 2 + 30), hy - 26, 168), (44, 16, 184), M["duvet"])
 
-    # Rug in the middle of the room.
-    box("rug", (40, -30, 0.8), (360, 320, 1.6), M["rug_a"])
-    box("rug_inner", (40, -30, 1.4), (320, 280, 1.6), M["rug_b"])
-    box("rug_centre", (40, -30, 2.0), (250, 210, 1.6), M["rug_a"])
+    # Rug: the floor playground in the middle.
+    box("rug", (0, -100, 0.8), (440, 360, 1.6), M["rug_a"])
+    box("rug_inner", (0, -100, 1.4), (390, 310, 1.6), M["rug_b"])
+    box("rug_centre", (0, -100, 2.0), (300, 230, 1.6), M["rug_a"])
 
-    # Basketball hoop above the door: the finish jump goes through it.
-    box("hoop_board", (DOOR_X, hy - 18, 320), (150, 8, 90), M["white"])
-    box("hoop_board_in", (DOOR_X, hy - 24, 320), (120, 3, 62), M["duvet"])
-    torus("hoop_ring", (DOOR_X, hy - 62, SILL_Z + 2), 26, 3.4, M["rail"])
-    box("hoop_arm", (DOOR_X, hy - 24, SILL_Z + 2), (8, 26, 8), M["metal"])
+    # Basketball hoop over the wardrobe's left end: the finish jump flies through it.
+    HOOP_AT = (WARDROBE_X - WARDROBE_W / 2 - 45, hy - 40, SILL_Z + 6)
+    box("hoop_board", (HOOP_AT[0], hy - 8, HOOP_AT[2]), (110, 8, 90), M["white"])
+    box("hoop_board_in", (HOOP_AT[0], hy - 14, HOOP_AT[2]), (84, 3, 62), M["duvet"])
+    torus("hoop_ring", HOOP_AT, 26, 3.4, M["rail"], axis="X")
+    box("hoop_arm", (HOOP_AT[0], hy - 26, HOOP_AT[2]), (8, 30, 8), M["metal"])
 
-    # Drawings and posters.
-    box("poster", (DOOR_X - 170, -hy + 4, 150), (120, 4, 90), M["duvet"])
-    box("poster_frame", (DOOR_X - 170, -hy + 2, 150), (132, 4, 100), M["white"])
-    box("drawing", (-30, -hy + 4, 170), (80, 4, 60), M["gold"])
-    box("clock", (150, -hy + 6, 190), (44, 6, 44), M["white"])
-    box("clock_face", (150, -hy + 10, 190), (34, 2, 34), M["plastic"])
+    # Wall art and fittings.
+    box("poster", (-120, -hy + 4, 150), (120, 4, 90), M["duvet"])
+    box("poster_frame", (-120, -hy + 2, 150), (132, 4, 100), M["white"])
+    box("poster_b", (330, -hy + 4, 165), (90, 4, 70), M["gold"])
+    box("drawing", (30, -hy + 4, 175), (80, 4, 60), M["pink"])
+    box("clock", (200, -hy + 6, 200), (44, 6, 44), M["white"])
+    box("clock_face", (200, -hy + 10, 200), (34, 2, 34), M["plastic"])
     box("switch", (DOOR_X + 90, hy - 6, 110), (16, 4, 24), M["white"])
 
 
 def build_bed():
-    cx, cy = -180.0, -175.0
-    box("bed_base", (cx, cy, 18), (240, 350, 36), M["wood"])
-    box("bed_mattress", (cx, cy, 36), (232, 342, 16), M["sheet"])
-    box("bed_duvet", (cx, cy + 30, 50), (238, 270, 16), M["duvet"])
-    box("bed_pillow", (cx - 5, cy - 128, 54), (150, 76, 20), M["white"], yaw=-6)
-    box("bed_headboard", (cx, cy - 178, 60), (248, 12, 120), M["wood"])
+    cx, cy = BED_X, BED_Y
+    box("bed_base", (cx, cy, 18), (240, 340, 36), M["wood"])
+    box("bed_mattress", (cx, cy, 36), (232, 332, 16), M["sheet"])
+    box("bed_duvet", (cx, cy + 30, 50), (238, 260, 12), M["duvet"])
+    box("bed_pillow", (cx - 5, cy - 122, 54), (150, 76, 20), M["white"], yaw=-6)
+    box("bed_headboard", (cx, cy - 172, 60), (248, 12, 120), M["wood"])
     for i in range(4):
-        box("bed_leg_%d" % i, (cx + (-100 if i % 2 else 100), cy + (-160 if i < 2 else 160), 9), (20, 20, 18), M["wood_light"])
-    # Under-bed: a slipper tunnel and a torch glow the track runs through later.
-    box("tunnel_glow", (cx + 60, cy + 40, 6), (60, 40, 2), M["gold"])
+        box("bed_leg_%d" % i, (cx + (-100 if i % 2 else 100), cy + (-155 if i < 2 else 155), 9), (20, 20, 18), M["wood_light"])
     for side in (-1, 1):
-        box("slipper_%d" % side, (cx - 40, cy + 130 + side * 30, 14), (70, 40, 28), M["pink"], yaw=side * 8)
+        box("slipper_%d" % side, (cx + 40, cy + 190 + side * 30, 14), (70, 40, 28), M["pink"], yaw=side * 8)
 
 
 def build_desk():
-    cx, cy = 205.0, -210.0
-    box("desk_top", (cx, cy, 82), (170, 100, 6), M["wood_light"])
+    cx, cy = 390.0, DESK_Y
+    box("desk_top", (cx, cy, 82), (110, 170, 6), M["wood_light"])
     for side in (-1, 1):
-        box("desk_leg_%d" % side, (cx + side * 76, cy, 40), (8, 92, 80), M["wood"])
-    box("desk_drawers", (cx - 60, cy + 4, 38), (44, 84, 76), M["wood"])
+        box("desk_leg_%d" % side, (cx, cy + side * 76, 40), (96, 8, 80), M["wood"])
+    box("desk_drawers", (cx - 4, cy - 58, 38), (88, 44, 76), M["wood"])
     for i in range(3):
-        box("desk_drawer_%d" % i, (cx - 60, cy + 48, 16 + i * 24), (36, 5, 19), M["wood_light"])
-        box("desk_knob_%d" % i, (cx - 60, cy + 52, 16 + i * 24), (7, 4, 4), M["metal"])
+        box("desk_drawer_%d" % i, (cx - 50, cy - 58, 16 + i * 24), (5, 36, 19), M["wood_light"])
+        box("desk_knob_%d" % i, (cx - 54, cy - 58, 16 + i * 24), (4, 7, 4), M["metal"])
     box("monitor_stand", (cx - 20, cy - 30, 88), (24, 20, 8), M["plastic"])
-    box("monitor_body", (cx - 20, cy - 32, 128), (96, 7, 56), M["plastic"])
-    box("monitor_screen", (cx - 20, cy - 28, 128), (86, 3, 46), M["screen"])
-    box("keyboard", (cx - 10, cy + 20, 86), (66, 22, 4), M["plastic"])
-    box("mouse", (cx + 44, cy + 22, 87), (13, 19, 5), M["plastic"])
-    box("mousepad", (cx + 34, cy + 22, 84), (40, 30, 2), M["duvet"])
-    # Desk lamp.
-    box("lamp_base", (cx + 70, cy - 26, 88), (24, 24, 5), M["teal"])
-    cyl("lamp_stem", (cx + 70, cy - 26, 108), 2.6, 40, M["metal"])
-    box("lamp_shade", (cx + 70, cy - 38, 132), (26, 26, 18), M["teal"], tilt=30)
-    # Pen cup, ruler, books, mug.
-    cyl("pen_cup", (cx - 70, cy - 12, 98), 9, 18, M["gold"])
+    box("monitor_body", (cx - 20, cy - 36, 128), (96, 7, 56), M["plastic"])
+    box("monitor_screen", (cx - 20, cy - 32, 128), (86, 3, 46), M["screen"])
+    box("keyboard", (cx - 14, cy + 24, 86), (66, 22, 4), M["plastic"])
+    box("mouse", (cx + 40, cy + 26, 87), (13, 19, 5), M["plastic"])
+    box("mousepad", (cx + 30, cy + 26, 84), (40, 30, 2), M["duvet"])
+    box("lamp_base", (cx + 34, cy - 60, 88), (24, 24, 5), M["teal"])
+    cyl("lamp_stem", (cx + 34, cy - 60, 108), 2.6, 40, M["metal"])
+    box("lamp_shade", (cx + 34, cy - 72, 132), (26, 26, 18), M["teal"], tilt=30)
+    cyl("pen_cup", (cx - 40, cy - 46, 98), 9, 18, M["gold"])
     for i, tilt in enumerate((-12, 4, 14)):
-        cyl("pen_%d" % i, (cx - 70 + i * 3, cy - 12, 112), 1.2, 26, [M["plastic"], M["red"], M["duvet"]][i], axis="Z").rotation_euler = (math.radians(tilt), 0, 0)
-    box("ruler", (cx + 10, cy - 40, 86), (94, 8, 2.4), M["white"])
+        cyl("pen_%d" % i, (cx - 40 + i * 3, cy - 46, 112), 1.2, 26, [M["plastic"], M["red"], M["duvet"]][i], axis="Z").rotation_euler = (math.radians(tilt), 0, 0)
+    box("ruler", (cx + 10, cy - 8, 86), (8, 94, 2.4), M["white"])
     for i in range(3):
         book("desk_book_%d" % i, 34, 46, 10, [M["red"], M["gold"], M["teal"]][i],
-             Matrix.Translation((cx + 62, cy + 40 - i * 2, 88 + i * 10.5)) @ Matrix.Rotation(math.radians(i * 4 - 4), 4, "Z"))
-    cyl("mug", (cx + 20, cy - 12, 92), 8, 14, M["white"])
-    cyl("mug_handle", (cx + 28, cy - 12, 92), 5, 4, M["white"], axis="Y")
-    # Desk fan: a crosswind on the desk straight.
-    cyl("fan_base", (cx - 90, cy + 36, 86), 14, 4, M["plastic"])
-    cyl("fan_guard", (cx - 90, cy + 36, 104), 20, 6, M["metal"])
-    cyl("fan_blade", (cx - 90, cy + 30, 104), 16, 3, M["screen"])
+             Matrix.Translation((cx + 30, cy + 50 - i * 2, 88 + i * 10.5)) @ Matrix.Rotation(math.radians(i * 4 - 4), 4, "Z"))
+    cyl("mug", (cx - 6, cy - 20, 92), 8, 14, M["white"])
+    cyl("fan_base", (cx - 40, cy + 62, 86), 14, 4, M["plastic"])
+    cyl("fan_guard", (cx - 40, cy + 62, 104), 20, 6, M["metal"])
+    cyl("fan_blade", (cx - 40, cy + 56, 104), 16, 3, M["screen"])
 
 
 def build_chair():
-    cx, cy = 205.0, -110.0
+    cx, cy = 300.0, -200.0
     box("chair_seat", (cx, cy, 48), (70, 70, 8), M["duvet"])
     box("chair_back", (cx, cy - 32, 82), (70, 8, 62), M["duvet"])
     box("chair_post", (cx, cy, 26), (10, 10, 44), M["metal"])
@@ -268,7 +282,7 @@ def build_chair():
 
 
 def build_dresser():
-    cx, cy = 180.0, -318.0
+    cx, cy = DRESSER_X, DRESSER_Y
     box("dresser_body", (cx, cy, 52), (220, 64, 104), M["wood"])
     for i in range(4):
         box("dresser_drawer_%d" % i, (cx, cy + 34, 18 + i * 24), (200, 4, 21), M["wood_light"])
@@ -277,29 +291,30 @@ def build_dresser():
     box("mirror", (cx - 40, cy - 20, 180), (90, 6, 120), M["screen"])
     box("mirror_frame", (cx - 40, cy - 22, 180), (102, 4, 132), M["wood_light"])
     box("robot_body", (cx + 50, cy, 118), (18, 14, 18), M["red"])
-    box("robot_head", (cx + 50, cy, 134), (13, 12, 16), M["metal"])
+    box("robot_head", (cx + 50, cy, 134), (13, 12, 12), M["metal"])
     for side in (-1, 1):
         box("robot_arm_%d" % side, (cx + 50 + side * 13, cy, 118), (6, 8, 16), M["red"])
     cyl("piggy", (cx + 95, cy, 116), 10, 14, M["pink"])
 
 
 def build_wardrobe():
-    cx, cy = 0.0, 330.0
-    box("wardrobe_body", (cx, cy, 120), (240, 66, 240), M["wood"])
-    box("wardrobe_inside", (cx, cy - 2, 120), (226, 58, 230), M["wall_low"])
-    box("wardrobe_top", (cx, cy, 242), (246, 72, 5), M["wood_light"])
+    # Front wall, in its own bay between the door and the window.
+    cx, cy = WARDROBE_X, 330.0
+    box("wardrobe_body", (cx, cy, 120), (WARDROBE_W, 66, 240), M["wood"])
+    box("wardrobe_inside", (cx, cy - 2, 120), (WARDROBE_W - 14, 58, 230), M["wall_low"])
+    box("wardrobe_top", (cx, cy, 242), (WARDROBE_W + 6, 72, 5), M["wood_light"])
     for side in (-1, 1):
-        box("wardrobe_door_%d" % side, (cx + side * 112, cy - 54, 120), (5, 96, 232), M["wood_light"], yaw=side * 46)
-    cyl("wardrobe_rail", (cx, cy - 4, 200), 3, 220, M["metal"], axis="X")
+        box("wardrobe_door_%d" % side, (cx + side * (WARDROBE_W / 2 - 8), cy - 54, 120), (5, 96, 232), M["wood_light"], yaw=side * 46)
+    cyl("wardrobe_rail", (cx, cy - 4, 200), 3, WARDROBE_W - 20, M["metal"], axis="X")
     for i in range(7):
-        x = -90 + i * 30
+        x = cx - 90 + i * 30
         box("hanger_%d" % i, (x, cy - 4, 196), (5, 6, 16), M["metal"])
         box("hanger_body_%d" % i, (x, cy - 4, 168), (24, 10, 44), [M["duvet"], M["red"], M["gold"], M["green"]][i % 4])
-    box("wardrobe_shelf", (cx, cy - 4, 70), (210, 46, 5), M["wood_light"])
+    box("wardrobe_shelf", (cx, cy - 4, 70), (WARDROBE_W - 30, 46, 5), M["wood_light"])
 
 
 def build_shelf():
-    cx, cy = 282.0, 150.0
+    cx, cy = 426.0, SHELF_Y
     box("shelf_back", (cx + 8, cy, 110), (5, 210, 220), M["wood_light"])
     box("shelf_side_l", (cx, cy - 104, 110), (46, 5, 220), M["wood_light"])
     box("shelf_side_r", (cx, cy + 104, 110), (46, 5, 220), M["wood_light"])
@@ -310,116 +325,110 @@ def build_shelf():
             colour = [M["red"], M["teal"], M["gold"], M["duvet"], M["white"], M["green"]][(i + j) % 6]
             book("shelf_book_%d_%d" % (i, j), 9, 28, 40, colour,
                  Matrix.Translation((cx - 4, cy - 78 + j * 30, 35 + i * 62 + 22)) @ Matrix.Rotation(math.radians((j % 2) * 5 - 2), 4, "Z"))
-    # Board games and a trophy on the top shelf.
     box("boardgame_0", (cx - 4, cy - 60, 214), (30, 34, 18), M["red"])
     box("boardgame_1", (cx - 4, cy - 20, 212), (30, 30, 14), M["duvet"])
     cyl("trophy", (cx - 4, cy + 40, 218), 9, 18, M["gold"])
 
 
 def build_toys():
-    # Toy chest at the side of the bed.
-    box("toychest_body", (-100, 130, 30), (150, 100, 60), M["teal"])
-    box("toychest_lid", (-100, 130, 62), (156, 106, 8), M["gold"])
-    # Beanbag by the bed.
-    sphere("beanbag", (-80, -250, 28), 50, M["rug_a"], scale=(1.1, 1.0, 0.6))
-    # Teddy and giraffe on the bed.
-    box("teddy_body", (-120, -70, 66), (26, 22, 30), M["wood_light"])
-    box("teddy_head", (-120, -70, 88), (20, 19, 19), M["wood_light"])
+    box("toychest_body", (-120, 80, 30), (150, 100, 60), M["teal"])
+    box("toychest_lid", (-120, 80, 62), (156, 106, 8), M["gold"])
+    sphere("beanbag", (-120, -250, 28), 50, M["rug_a"], scale=(1.1, 1.0, 0.6))
+    box("teddy_body", (-230, -60, 66), (26, 22, 30), M["wood_light"])
+    box("teddy_head", (-230, -60, 88), (20, 19, 19), M["wood_light"])
     for side in (-1, 1):
-        box("teddy_ear_%d" % side, (-120 + side * 8, -70, 98), (7, 7, 7), M["wood_light"])
-        box("teddy_arm_%d" % side, (-120 + side * 16, -70, 68), (8, 16, 10), M["wood_light"])
-    box("giraffe_body", (-230, -40, 60), (40, 24, 18), M["gold"])
-    box("giraffe_neck", (-248, -40, 82), (10, 14, 30), M["gold"])
-    box("giraffe_head", (-252, -40, 100), (18, 14, 16), M["gold"])
-    # Telescope on its tripod in the back corner.
-    tx, ty = -260.0, 250.0
+        box("teddy_ear_%d" % side, (-230 + side * 8, -60, 98), (7, 7, 7), M["wood_light"])
+        box("teddy_arm_%d" % side, (-230 + side * 16, -60, 68), (8, 16, 10), M["wood_light"])
+    box("giraffe_body", (-360, -30, 60), (40, 24, 18), M["gold"])
+    box("giraffe_neck", (-378, -30, 82), (10, 14, 30), M["gold"])
+    box("giraffe_head", (-382, -30, 100), (18, 14, 12), M["gold"])
+    # Telescope in the free front-left corner.
+    tx, ty = -420.0, 300.0
     for i in range(3):
         angle = math.radians(i * 120)
         box("tripod_leg_%d" % i, (tx + math.cos(angle) * 14, ty + math.sin(angle) * 14, 30), (6, 6, 64), M["metal"], yaw=math.degrees(angle))
     cyl("telescope_body", (tx, ty, 84), 9, 60, M["white"], axis="Y", yaw=20)
     cyl("telescope_lens", (tx, ty - 30, 84), 11, 8, M["screen"], axis="Y")
-    # Laundry basket with clothes.
-    cyl("laundry_basket", (60, 250, 40), 40, 80, M["white"])
-    cyl("laundry_inside", (60, 250, 42), 35, 78, M["wall_low"])
+    # Laundry basket between the wardrobe and the window.
+    cyl("laundry_basket", (40, 300, 40), 40, 80, M["white"])
+    cyl("laundry_inside", (40, 300, 42), 35, 78, M["wall_low"])
     for i in range(5):
-        sphere("laundry_%d" % i, (50 + i * 8, 240 + (i % 3) * 12, 76), 12, [M["duvet"], M["red"], M["sheet"], M["gold"], M["teal"]][i])
-    # Guitar leaning on the left wall.
-    gx, gy = -290.0, 30.0
-    box("guitar_body", (gx, gy, 46), (16, 64, 84), M["wood_light"], yaw=0, tilt=8)
+        sphere("laundry_%d" % i, (30 + i * 8, 290 + (i % 3) * 12, 76), 12, [M["duvet"], M["red"], M["sheet"], M["gold"], M["teal"]][i])
+    # Guitar on the left wall, clear of the bed.
+    gx, gy = -436.0, 140.0
+    box("guitar_body", (gx, gy, 46), (16, 64, 84), M["wood_light"], tilt=8)
     box("guitar_neck", (gx, gy, 120), (8, 14, 76), M["wood"])
     box("guitar_head", (gx, gy, 160), (10, 20, 22), M["plastic"])
     cyl("guitar_hole", (gx, gy - 10, 60), 14, 4, M["plastic"], axis="X")
-    # Toy garage on the floor, right of the rug.
-    box("garage_body", (-40, -20, 34), (90, 70, 68), M["red"])
-    box("garage_ramp", (-40, 30, 26), (60, 50, 6), M["gold"], tilt=22)
+    # Toy garage on the open floor between the rug and the desk.
+    box("garage_body", (150, 220, 34), (90, 70, 68), M["red"])
+    box("garage_ramp", (150, 270, 26), (60, 50, 6), M["gold"], tilt=22)
     for i in range(3):
-        box("garage_floor_%d" % i, (-40, -20, 18 + i * 22), (94, 74, 4), M["white"])
-    # Building bricks and marbles on the rug, clear of the racing line.
+        box("garage_floor_%d" % i, (150, 220, 18 + i * 22), (94, 74, 4), M["white"])
     for i in range(9):
-        box("brick_%d" % i, (130 + (i % 3) * 22, -120 + (i // 3) * 22, 8), (18, 12, 16),
+        box("brick_%d" % i, (60 + (i % 3) * 22, -40 + (i // 3) * 22, 8), (18, 12, 12),
             [M["red"], M["duvet"], M["gold"], M["green"]][i % 4], yaw=i * 17)
     for i in range(6):
-        sphere("marble_%d" % i, (-150 + i * 14, -300, 5), 4, [M["duvet"], M["red"], M["gold"]][i % 3])
-    # Toy cars parked under the desk.
+        sphere("marble_%d" % i, (-170 + i * 14, -290, 5), 4, [M["duvet"], M["red"], M["gold"]][i % 3])
     for i in range(4):
-        box("toycar_%d" % i, (150 + i * 26, -300, 8), (20, 12, 10), [M["red"], M["duvet"], M["gold"], M["green"]][i], yaw=i * 8)
-    # Football, skateboard, backpack, sneakers, bin, plant.
-    sphere("football", (-190, -300, 16), 16, M["white"])
-    box("skateboard", (-60, -150, 6), (16, 76, 10), M["gold"], yaw=24)
-    box("backpack", (250, 40, 32), (50, 34, 64), M["duvet"])
+        box("toycar_%d" % i, (330 + i * 26, -300, 8), (20, 12, 10), [M["red"], M["duvet"], M["gold"], M["green"]][i], yaw=i * 8)
+    sphere("football", (-60, -300, 16), 16, M["white"])
+    box("skateboard", (-40, -220, 6), (16, 76, 10), M["gold"], yaw=24)
+    box("backpack", (330, 60, 32), (50, 34, 64), M["duvet"])
     for i in range(2):
-        box("sneaker_%d" % i, (300 - i * 40, -60, 10), (22, 40, 20), M["white"], yaw=i * 20)
-    cyl("bin", (-300, -180, 40), 26, 80, M["metal"])
-    cyl("plant_pot", (280, -60, 20), 22, 40, M["gold"])
-    box("plant_leaves", (280, -60, 60), (40, 40, 44), M["green"])
+        box("sneaker_%d" % i, (-390 + i * 40, 60, 10), (22, 40, 20), M["white"], yaw=i * 20)
+    cyl("bin", (-430, -260, 40), 26, 80, M["metal"])
+    cyl("plant_pot", (300, 320, 20), 22, 40, M["gold"])
+    box("plant_leaves", (300, 320, 60), (40, 40, 44), M["green"])
     for i in range(5):
-        box("book_floor_%d" % i, (-220 + i * 14, 190, 8 + (i % 2) * 12), (42, 34, 16),
+        box("book_floor_%d" % i, (-60 + i * 14, 240, 8 + (i % 2) * 12), (42, 34, 12),
             [M["red"], M["teal"], M["gold"]][i % 3], yaw=i * 23)
 
 
 # --------------------------------------------------------------------------- book ramp
-RAMP_LOW_Y = 120.0
-RAMP_X = -40.0
+RAMP_LOW_Y = -132.0
+RAMP_X = 0.0
 RAMP_TILT = 26.0
 RAMP_LEN = 92.0
 RAMP_WIDTH = 62.0
 
 
 def ramp_top(y):
-    """Height of the big book's cover at world y (it slopes towards -Y)."""
-    return (RAMP_LOW_Y - y) * math.tan(math.radians(RAMP_TILT))
+    """Height of the big book's cover at world y (it climbs towards +Y)."""
+    return (y - RAMP_LOW_Y) * math.tan(math.radians(RAMP_TILT))
 
 
 def build_ramp_book():
     tilt = math.radians(RAMP_TILT)
     half = RAMP_LEN / 2
-    deck_centre = Vector((RAMP_X, RAMP_LOW_Y - half * math.cos(tilt), half * math.sin(tilt)))
+    deck_centre = Vector((RAMP_X, RAMP_LOW_Y + half * math.cos(tilt), half * math.sin(tilt)))
     body_centre = deck_centre - Vector((0, 0, 10 * math.cos(tilt)))
-    m = Matrix.Translation(body_centre) @ Matrix.Rotation(math.radians(90), 4, "Z") @ Matrix.Rotation(-tilt, 4, "X")
+    m = Matrix.Translation(body_centre) @ Matrix.Rotation(math.radians(90), 4, "Z") @ Matrix.Rotation(tilt, 4, "X")
     book("ramp", RAMP_WIDTH, RAMP_LEN, 20, M["red"], m)
     pile = [(66, 50, 10, M["teal"], 5), (60, 46, 8, M["gold"], -8), (56, 42, 8, M["gold"], 3)]
     z = 0.0
     for i, (w, d, t, colour, yaw) in enumerate(pile):
-        pm = Matrix.Translation((RAMP_X + 14, RAMP_LOW_Y - RAMP_LEN * 0.75, z + t / 2)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
+        pm = Matrix.Translation((RAMP_X + 14, RAMP_LOW_Y + RAMP_LEN * 0.75, z + t / 2)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
         book("pile_%d" % i, w, d, t, colour, pm)
         z += t
-    return ramp_top(RAMP_LOW_Y - RAMP_LEN)
+    return ramp_top(RAMP_LOW_Y + RAMP_LEN)
 
 
 # --------------------------------------------------------------------------- track
-LOOP_CENTRE = Vector((120.0, 100.0, 0.0))
+LOOP_CENTRE = Vector((150.0, 95.0, 0.0))
 LOOP_RADIUS = 52.0
+LOOP_YAW = 90.0
 
 
-def ring_points(centre, radius, count, twist=0.0, floor_z=14.0):
-    """A full vertical loop: enter at the bottom heading +Y, invert at the top.
-    The bottom of the ring sits at `floor_z`, which is where the entry lane is, so
-    the ring never folds into its own approach."""
+def ring_points(centre, radius, count, twist=0.0, floor_z=14.0, yaw=0.0):
+    """Full vertical loop. Entry is at the bottom travelling along the loop's own
+    forward: +Y at yaw 0, +X at yaw 90. The ring climbs in its own vertical plane."""
     pts = []
+    turn = Matrix.Rotation(math.radians(yaw), 3, "Z")
     for i in range(count):
         t = -math.pi / 2 + (2 * math.pi) * i / (count - 1)
-        x = centre.x + twist * (i / (count - 1) - 0.5)
-        pts.append(Vector((x, centre.y + radius * math.cos(t), floor_z + radius + radius * math.sin(t))))
+        local = Vector((twist * (i / (count - 1) - 0.5), -radius * math.cos(t), radius + radius * math.sin(t)))
+        pts.append(Vector((centre.x, centre.y, floor_z)) + turn @ local)
     return pts
 
 
@@ -441,10 +450,10 @@ def catmull(points, per_span=9):
 def frames_along(path):
     """One (position, right, up) frame per sample, carried along the path.
 
-    Building the frame from `tangent cross worldUp` at every sample is what made the
-    old mesh warp: the cross product swings hard on steep track and collapses on the
-    loop. Here the frame is rotated by the smallest turn that takes one sample's
-    tangent to the next, so the deck twists only as much as the track really turns.
+    Building the frame from `tangent cross worldUp` at every sample warps the mesh:
+    that cross product swings on steep track and collapses on the loop. Here the
+    frame is rotated by the smallest turn that takes one tangent to the next, so the
+    deck twists only as much as the track really turns.
     """
     n = len(path)
     tangents = []
@@ -481,9 +490,7 @@ def add_ribbon(name, frames, offset, height, width, material):
         centre = p + right * offset
         a = centre - right * (width / 2)
         b = centre + right * (width / 2)
-        a2 = a + up * height
-        b2 = b + up * height
-        verts += [tuple(a), tuple(b), tuple(a2), tuple(b2)]
+        verts += [tuple(a), tuple(b), tuple(a + up * height), tuple(b + up * height)]
     for i in range(n - 1):
         base, nxt = i * 4, (i + 1) * 4
         faces += [
@@ -502,13 +509,14 @@ def add_ribbon(name, frames, offset, height, width, material):
 
 
 POST_SKIP = [
-    (-180, -175, 250, 360),  # bed
-    (205, -210, 180, 110),  # desk
-    (180, -318, 236, 80),  # dresser
-    (-100, 130, 160, 110),  # toy chest
-    (0, 330, 250, 80),  # wardrobe
-    (282, 150, 50, 210),  # bookshelf
-    (205, -110, 80, 80),  # chair
+    (BED_X, BED_Y, 250, 350),
+    (390, DESK_Y, 120, 180),
+    (DRESSER_X, DRESSER_Y, 236, 80),
+    (-120, 80, 160, 110),
+    (WARDROBE_X, 330, WARDROBE_W + 10, 80),
+    (426, SHELF_Y, 55, 214),
+    (300, -200, 80, 80),
+    (150, 220, 100, 80),
 ]
 
 
@@ -516,7 +524,6 @@ def add_support(name, point, material):
     for cx, cy, sx, sy in POST_SKIP:
         if abs(point.x - cx) <= sx / 2 and abs(point.y - cy) <= sy / 2:
             return
-    # Nothing stands inside the loop: posts there read as a cage and block the hole.
     if abs(point.x - LOOP_CENTRE.x) < LOOP_RADIUS + 20 and abs(point.y - LOOP_CENTRE.y) < LOOP_RADIUS + 20:
         return
     height = point.z - DECK_THICK
@@ -527,8 +534,6 @@ def add_support(name, point, material):
 
 def build_chunk(name, points):
     path = catmull(points, 9)
-    # The spline can dip a stud below the control points; the deck never goes
-    # under the floor.
     for p in path:
         p.z = max(p.z, 12.0)
     n = len(path)
@@ -558,135 +563,13 @@ def build_chunk(name, points):
     for side in (-1, 1):
         add_ribbon(name + "_rail%d" % side, frames, side * (DECK_WIDTH / 2 + RAIL_THICK / 2), RAIL_HEIGHT, RAIL_THICK, M["rail"])
         add_ribbon(name + "_cap%d" % side, frames, side * (DECK_WIDTH / 2 + RAIL_THICK / 2), RAIL_HEIGHT + 0.6, 1.3, M["cap"])
-    # Posts under the elevated parts, so the deck reads as held up. Posts never go
-    # through furniture: that furniture carries the deck instead.
     for i in range(6, n - 6, 9):
         add_support("%s_%d" % (name, i), path[i], M["metal"])
     return path
 
 
-def track_chunks():
-    # The big book's cover, climbed towards -Y and launched into the bed.
-    book_launch = ramp_top(RAMP_LOW_Y - RAMP_LEN)
-
-    chunk1 = [  # door sill down the door, across the rug, up the book
-        (DOOR_X, 356, SILL_Z),
-        (DOOR_X - 6, 330, 226),
-        (DOOR_X - 22, 300, 192),
-        (DOOR_X - 44, 268, 148),
-        (DOOR_X - 62, 236, 104),
-        (DOOR_X - 60, 200, 62),
-        (DOOR_X - 50, 172, 24),
-        (DOOR_X - 52, 150, 14),
-        (DOOR_X - 54, RAMP_LOW_Y + 8, 16),
-        (RAMP_X, RAMP_LOW_Y, ramp_top(RAMP_LOW_Y) + 6),
-        (RAMP_X, RAMP_LOW_Y - 40, ramp_top(RAMP_LOW_Y - 40) + 6),
-        (RAMP_X, RAMP_LOW_Y - RAMP_LEN, book_launch + 6),
-    ]
-    chunk2 = [  # land on the mattress, cross it, drop off the side into the under-bed tunnel
-        (-40, -55, 46),
-        (-46, -20, 46),
-        (-56, 0, 46),
-        (-60, -60, 46),
-        (-80, -140, 46),
-        (-96, -230, 46),
-        (-60, -300, 46),
-        (10, -290, 46),
-        (46, -250, 44),
-        (40, -215, 30),
-        (30, -190, 18),
-        (6, -170, 16),
-        (0, -150, 16),
-        (10, -110, 16),
-        (40, -80, 16),
-    ]
-    chunk3 = [  # floor, book stairs up the dresser, ruler bridge to the desk, off the desk edge
-        (70, -90, 16),
-        (90, -140, 16),
-        (95, -190, 16),
-        (100, -230, 24),
-        (110, -255, 44),
-        (125, -278, 68),
-        (145, -292, 92),
-        (170, -306, 112),
-        (210, -306, 112),
-        (238, -290, 112),
-        (252, -262, 100),
-        (258, -240, 88),
-        (250, -215, 86),
-        (230, -200, 86),
-        (210, -188, 86),
-        (196, -176, 86),
-    ]
-    chunk4 = [  # chair landing, chair back kicker, floor, the vertical loop, floor right
-        (205, -110, 56),
-        (214, -96, 62),
-        (212, -70, 44),
-        (204, -46, 26),
-        (188, -24, 16),
-        (160, -6, 14),
-        (132, 12, 14),
-        (116, 44, 14),
-        (105, 76, 14),
-        # straight in, heading +Y, so the loop has no kink at its base
-        (LOOP_CENTRE.x - 17, LOOP_CENTRE.y - 24, 14),
-    ] + ring_points(LOOP_CENTRE, LOOP_RADIUS, 30, twist=34) + [
-        (150, 138, 14),
-        (170, 168, 14),
-        (200, 190, 24),
-        (232, 206, 40),
-        (256, 216, 70),
-    ]
-    chunk5 = [  # shelf ramp, shelf run, off the shelf, window sill, front wall, wardrobe, hoop jump
-        (266, 214, 80),
-        (268, 190, 80),
-        (268, 150, 80),
-        (266, 110, 80),
-        (262, 76, 78),
-        (252, 52, 58),
-        (244, 24, 36),
-        (236, -6, 16),
-        (232, -50, 14),
-        # back wall, then up the left of the room in front of the bed
-        (222, -100, 14),
-        (214, -150, 14),
-        (208, -190, 14),
-        (200, -230, 14),
-        (190, -270, 14),
-        (176, -300, 14),
-        (150, -320, 14),
-        (110, -330, 14),
-        (70, -320, 14),
-        (30, -290, 14),
-        (-20, -240, 14),
-        (-70, -190, 14),
-        (-110, -140, 14),
-        (-150, -80, 14),
-        (-178, -20, 14),
-        (-196, 50, 14),
-        (-220, 130, 14),
-        (-232, 200, 16),
-        (-210, 255, 26),
-        (-150, 288, 40),
-        (-80, 300, 60),
-        (-20, 312, 90),
-        (0, 322, 130),
-        (0, 330, 170),
-        (0, 330, 205),
-        (2, 330, 232),
-        (6, 328, 250),
-        (12, 322, 256),
-        (18, 306, 242),
-        (30, 300, 242),
-        # through the hoop above the door, then the jump to the start sill
-        (DOOR_X, 296, SILL_Z + 2),
-    ]
-    return [("chunk1", chunk1), ("chunk2", chunk2), ("chunk3", chunk3), ("chunk4", chunk4), ("chunk5", chunk5)]
-
-
 def add_bridges(paths):
-    """Where two lanes cross at different heights, hang the upper one from a beam so
-    the crossing reads as a bridge instead of two decks floating through each other."""
+    """Where two lanes cross at different heights, hang the upper one from a beam."""
     made = 0
     for ai in range(len(paths)):
         for bi in range(ai, len(paths)):
@@ -715,15 +598,124 @@ def add_bridges(paths):
     return made
 
 
-# --------------------------------------------------------------------------- audit
+def track_chunks():
+    launch = ramp_top(RAMP_LOW_Y + RAMP_LEN)
+
+    chunk1 = [  # door sill, down the door, up the book stairs, across the bed, onto the book, launch
+        (DOOR_X, 356, SILL_Z),
+        (DOOR_X, 318, 216),
+        (DOOR_X - 4, 280, 168),
+        (DOOR_X - 14, 244, 116),
+        (DOOR_X - 22, 212, 64),
+        (DOOR_X - 26, 186, 24),
+        (DOOR_X - 28, 160, 14),
+        (DOOR_X - 26, 120, 14),
+        (BED_X - 60, 70, 16),
+        (BED_X - 74, 46, 26),
+        (BED_X - 80, 24, 40),
+        (BED_X - 78, 4, 46),
+        (BED_X - 70, -60, 48),
+        (BED_X - 60, -140, 48),
+        (BED_X - 50, -220, 48),
+        (BED_X - 30, -280, 48),
+        (BED_X + 30, -312, 48),
+        (BED_X + 80, -306, 48),
+        (BED_X + 110, -286, 42),
+        (BED_X + 126, -262, 30),
+        (BED_X + 130, -235, 20),
+        (BED_X + 120, -210, 16),
+        # floor run to the dresser stairs on the back wall
+        (-60, -240, 16),
+        (0, -262, 20),
+        (30, -278, 32),
+        (45, -294, 54),
+        (60, -308, 80),
+        # across the dresser top
+        (80, -318, 112),
+        (120, -322, 112),
+        (160, -318, 112),
+        # off the dresser, down to the floor in front of it
+        (182, -300, 96),
+        (188, -274, 68),
+        (182, -250, 42),
+        (166, -226, 24),
+        (150, -204, 16),
+        (100, -180, 14),
+        (50, -160, 14),
+        (10, -146, 16),
+        # up the big book on the rug, towards +Y, then launch
+        (RAMP_X, RAMP_LOW_Y, ramp_top(RAMP_LOW_Y) + 6),
+        (RAMP_X, RAMP_LOW_Y + 40, ramp_top(RAMP_LOW_Y + 40) + 6),
+        (RAMP_X, RAMP_LOW_Y + RAMP_LEN, launch + 6),
+    ]
+    chunk2 = [  # land, around the loop, chair, up to the desk, off the desk edge
+        (RAMP_X, RAMP_LOW_Y + RAMP_LEN + 86, 16),
+        (20, 68, 14),
+        (50, 84, 14),
+        (85, 93, 14),
+        (112, 95, 14),
+    ] + ring_points(LOOP_CENTRE, LOOP_RADIUS, 30, twist=34, yaw=LOOP_YAW) + [
+        (190, 84, 14),
+        (220, 60, 14),
+        (245, 20, 14),
+        (262, -40, 16),
+        (274, -110, 20),
+        (284, -160, 34),
+        (294, -188, 50),
+        (300, -200, 60),
+        (306, -216, 68),
+        (330, -226, 76),
+        (356, -232, 82),
+        (380, -228, 87),
+        (400, -206, 87),
+        (412, -184, 87),
+        (418, -160, 87),
+        (422, -136, 74),
+        (426, -112, 54),
+    ]
+    chunk3 = [  # floor, shelf ramp, shelf run, front wall, wardrobe, hoop
+        (428, -86, 22),
+        (430, -50, 14),
+        (430, -10, 14),
+        (428, 30, 14),
+        (426, 60, 30),
+        (424, 92, 62),
+        (422, 120, 80),
+        (420, 170, 80),
+        (420, 220, 80),
+        (412, 256, 68),
+        (392, 284, 44),
+        (360, 302, 22),
+        (330, 312, 16),
+        (290, 322, 16),
+        (240, 330, 16),
+        (180, 336, 16),
+        (120, 338, 16),
+        (60, 338, 16),
+        (10, 336, 18),
+        (-40, 332, 24),
+        (-70, 330, 44),
+        (-80, 330, 90),
+        (-86, 328, 140),
+        (-96, 326, 190),
+        (-110, 324, 228),
+        (-130, 324, 250),
+        (-170, 326, 251),
+        (-220, 328, 251),
+        (-262, 330, 250),
+        (-292, 340, SILL_Z + 6),
+    ]
+    return [("chunk1", chunk1), ("chunk2", chunk2), ("chunk3", chunk3)]
+
+
 SURFACES = [
-    ("mattress", -180, -175, 232, 342, 44),
-    ("desk top", 205, -210, 170, 100, 85),
-    ("dresser top", 180, -318, 226, 70, 108),
-    ("ramp book", RAMP_X, RAMP_LOW_Y - RAMP_LEN / 2, RAMP_WIDTH, RAMP_LEN, 40),
-    ("bookshelf", 282, 150, 44, 204, 74),
-    ("chair seat", 205, -110, 70, 70, 52),
-    ("wardrobe top", 0, 330, 246, 72, 248),
+    ("mattress", BED_X, BED_Y, 232, 332, 44),
+    ("desk top", 390, DESK_Y, 110, 170, 85),
+    ("dresser top", DRESSER_X, DRESSER_Y, 226, 70, 110),
+    ("ramp book", RAMP_X, RAMP_LOW_Y + RAMP_LEN / 2, RAMP_WIDTH, RAMP_LEN, 44),
+    ("bookshelf", 426, SHELF_Y, 44, 204, 74),
+    ("chair seat", 300, -200, 70, 70, 52),
+    ("wardrobe top", WARDROBE_X, 330, WARDROBE_W + 6, 72, 248),
     ("floor", 0, 0, ROOM_X, ROOM_Y, 0),
 ]
 
@@ -798,17 +790,22 @@ def main(save=True):
     bpy.context.scene.world = world
 
     files = [
-        render("top", (0, 0, 900), (0, 0, 0), ortho=760, res=(880, 880)),
-        render("overview", (260, 250, 250), (-40, -60, 40), lens=22),
-        render("book", (40, 260, 120), (-40, 60, 40), lens=30),
-        render("loop", (215, 275, 165), (115, 90, 55), lens=30),
+        render("top", (0, 0, 950), (0, 0, 0), ortho=1000, res=(900, 780)),
+        render("overview", (330, 330, 300), (-60, -60, 40), lens=22),
+        render("book", (120, 120, 110), (0, -60, 30), lens=30),
+        render("loop", (250, -40, 140), (60, -180, 60), lens=30),
     ]
 
-    rows = audit(paths)
-    for row in rows:
+    for row in audit(paths):
         print("AUDIT " + row)
-    gap = (Vector(track_chunks()[0][1][-1]) - Vector(track_chunks()[1][1][0])).length
-    print("AUDIT jump one: %.1f studs" % gap)
+    gaps = []
+    chunks = track_chunks()
+    for i in range(len(chunks)):
+        a = Vector(chunks[i][1][-1])
+        b = Vector(chunks[(i + 1) % len(chunks)][1][0])
+        gaps.append(round((a - b).length, 1))
+    print("AUDIT jumps: %s studs" % gaps)
+
     if save:
         bpy.ops.wm.save_as_mainfile(filepath="C:/Users/ridwa/Documents/Roblox Blender Projects/Racing Project Models/Bedroom Map.blend")
     return {

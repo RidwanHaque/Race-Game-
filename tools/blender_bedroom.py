@@ -227,14 +227,36 @@ def build_room():
 
 
 
-def soft(obj, width=2.0, segments=3):
-    """Bevel a box so it reads as a made object, not a programming shape."""
+def soft(obj, width=2.0, segments=4):
+    """Bevel and smooth-shade a box so it reads as a made object, not a shape."""
+    dims = [d for d in obj.dimensions if d > 0.01]
+    if not dims:
+        return obj
+    width = min(width, min(dims) * 0.42)
     mod = obj.modifiers.new("soft", "BEVEL")
     mod.width = width
-    mod.segments = segments
+    mod.segments = max(2, segments)
     mod.limit_method = "ANGLE"
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=mod.name)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    try:
+        bpy.ops.object.shade_auto_smooth(angle=math.radians(38))
+    except Exception:
+        pass
+    return obj
+
+
+def puff(obj, levels=2):
+    """Round a box into a soft volume with a subdivision surface."""
+    mod = obj.modifiers.new("puff", "SUBSURF")
+    mod.levels = levels
+    mod.render_levels = levels
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
     return obj
 
 
@@ -246,27 +268,25 @@ def bevel_part(name):
 
 
 def build_bed():
+    """Bed: frame, legs, mattress, duvet with a rolled foot, sheet band, pillow,
+    headboard with rail and posts. Heights are set so the track at 61 clears the
+    bedding (duvet top 58, pillow top 64)."""
     cx, cy = BED_X, BED_Y
-    box("bed_base", (cx, cy, 18), (240, 340, 36), M["wood"])
-    box("bed_mattress", (cx, cy, 36), (232, 332, 16), M["sheet"])
-    box("bed_duvet", (cx, cy + 30, 50), (238, 260, 12), M["duvet"])
-    box("bed_pillow", (cx - 5, cy - 122, 54), (150, 76, 20), M["white"], yaw=-6)
-    box("bed_headboard", (cx, cy - 172, 60), (248, 12, 120), M["wood"])
+    box("bed_base", (cx, cy, 18), (244, 344, 20), M["wood"])
     for i in range(4):
-        box("bed_leg_%d" % i, (cx + (-100 if i % 2 else 100), cy + (-155 if i < 2 else 155), 9), (20, 20, 18), M["wood_light"])
+        box("bed_leg_%d" % i, (cx + (-104 if i % 2 else 104), cy + (-158 if i < 2 else 158), 5), (20, 20, 10), M["wood_light"])
+    box("bed_mattress", (cx, cy, 36), (236, 336, 20), M["sheet"])
+    box("bed_duvet", (cx, cy + 38, 48), (240, 250, 20), M["duvet"])
+    puff(bpy.data.objects["bed_duvet"], 2)
+    cyl("bed_roll", (cx, cy + 160, 48), 9, 238, M["duvet"], axis="X")
+    box("bed_sheet_band", (cx, cy - 88, 56), (238, 46, 9), M["sheet"])
+    sphere("bed_pillow", (cx - 6, cy - 128, 60), 1.0, M["white"], scale=(62, 38, 30))
+    box("bed_headboard", (cx, cy - 172, 62), (250, 12, 96), M["wood"])
+    cyl("bed_head_rail", (cx, cy - 172, 112), 7, 250, M["wood_light"], axis="X")
     for side in (-1, 1):
-        box("slipper_%d" % side, (cx + 40, cy + 190 + side * 30, 14), (70, 40, 28), M["pink"], yaw=side * 8)
-    # Softer, more made-looking bed: bevelled frame and bedding, a rolled duvet edge
-    # and two bed posts.
-    for part in ("bed_base", "bed_mattress", "bed_duvet", "bed_pillow", "bed_headboard"):
-        bevel_part(part)
-    soft(bpy.data.objects["bed_pillow"], 6.0, 4)
-    cyl("bed_roll", (cx, cy + 160, 52), 9, 236, M["duvet"], axis="X")
-    box("bed_fold", (cx, cy + 70, 57), (236, 34, 6), M["sheet"], tilt=0)
-    soft(bpy.data.objects["bed_fold"], 2.5, 3)
-    for side in (-1, 1):
-        cyl("bed_post_%d" % side, (cx + side * 118, cy - 178, 90), 7, 180, M["wood"])
-        sphere("bed_knob_%d" % side, (cx + side * 118, cy - 178, 182), 9, M["wood_light"])
+        cyl("bed_post_%d" % side, (cx + side * 118, cy - 172, 70), 6, 140, M["wood_light"])
+        sphere("bed_knob_%d" % side, (cx + side * 118, cy - 172, 144), 9, M["wood"])
+        box("slipper_%d" % side, (cx + 40, cy + 200 + side * 30, 14), (70, 40, 28), M["pink"], yaw=side * 8)
 
 
 def build_desk():
@@ -369,9 +389,9 @@ def build_toys():
     for side in (-1, 1):
         box("teddy_ear_%d" % side, (-230 + side * 8, -60, 98), (7, 7, 7), M["wood_light"])
         box("teddy_arm_%d" % side, (-230 + side * 16, -60, 68), (8, 16, 10), M["wood_light"])
-    box("giraffe_body", (-360, -30, 60), (40, 24, 18), M["gold"])
-    box("giraffe_neck", (-378, -30, 82), (10, 14, 30), M["gold"])
-    box("giraffe_head", (-382, -30, 100), (18, 14, 12), M["gold"])
+    box("giraffe_body", (-210, 60, 22), (40, 24, 18), M["gold"])
+    box("giraffe_neck", (-228, 60, 44), (10, 14, 30), M["gold"])
+    box("giraffe_head", (-232, 60, 62), (18, 14, 12), M["gold"])
     # Telescope in the free front-left corner.
     tx, ty = -500.0, 330.0
     for i in range(3):
@@ -557,7 +577,7 @@ def add_support(name, point, material):
     # Nothing inside the loop hole: posts there read as a cage.
     dx = abs(point.x - LOOP_CENTRE.x)
     dy = abs(point.y - LOOP_CENTRE.y)
-    if dx < LOOP_RADIUS + 14 and dy < LOOP_RADIUS + 14 and point.z < 2 * LOOP_RADIUS + 20:
+    if dx < LOOP_RADIUS + 16 and dy < LOOP_RADIUS + 16 and point.z < 2 * LOOP_RADIUS + 80:
         return
     height = point.z - DECK_THICK
     if height < 22:
@@ -621,7 +641,7 @@ def add_bridges(paths):
                         upper = pa if pa.z > pb.z else pb
                         if (abs(upper.x - LOOP_CENTRE.x) < LOOP_RADIUS + 14
                                 and abs(upper.y - LOOP_CENTRE.y) < LOOP_RADIUS + 14
-                                and upper.z < 2 * LOOP_RADIUS + 20):
+                                and upper.z < 2 * LOOP_RADIUS + 80):
                             continue
                         box("bridge_%d_%d_%d" % (ai, bi, i), (upper.x, upper.y, upper.z - 9),
                             (DECK_WIDTH + 10, 7, 4), M["wood_light"])
@@ -694,22 +714,23 @@ def track_chunks():
         (RAMP_X, RAMP_LOW_Y + 40, ramp_top(RAMP_LOW_Y + 40) + 10),
         (RAMP_X, RAMP_LOW_Y + RAMP_LEN, launch + 10),
     ]
-    ring = ring_points(LOOP_CENTRE, LOOP_RADIUS, 40, twist=34, yaw=LOOP_YAW)
+    ring = ring_points(LOOP_CENTRE, LOOP_RADIUS, 60, twist=34, yaw=LOOP_YAW, floor_z=28.0)
+    # Straight, tangent run in and out of the ring, all in one chunk, so the rails
+    # flow through the loop with no seam and no pinch at the bottom.
+    entry_x = LOOP_CENTRE.x - 17.0
+    exit_x = LOOP_CENTRE.x + 17.0
+    lead_in = [(entry_x - 190, LOOP_CENTRE.y, 14), (entry_x - 120, LOOP_CENTRE.y, 16), (entry_x - 55, LOOP_CENTRE.y, 23)]
+    lead_out = [(exit_x + 55, LOOP_CENTRE.y, 21), (exit_x + 110, LOOP_CENTRE.y, 14)]
     chunk2 = catmull([
         (RAMP_X, RAMP_LOW_Y + RAMP_LEN + 88, 16),
         (30, 62, 14),
-        (70, 78, 14),
-        (105, 92, 14),
-        (130, 96, 14),
-        ring[0],
-    ], 9) + ring[1:]
-    ring_exit = ring[-1]
-    chunk2b = catmull([
-        (ring_exit.x + DECK_WIDTH + 8, ring_exit.y - 6, 16),
-        (200, 84, 14),
-        (230, 52, 14),
-        (250, 0, 14),
-        (265, -60, 16),
+        (70, 84, 14),
+        (100, 94, 14),
+    ] + lead_in + [ring[0]], 9) + ring[1:] + lead_out + catmull([
+        lead_out[-1],
+        (250, 66, 14),
+        (262, 10, 14),
+        (270, -50, 16),
         (285, -110, 26),
         (320, -132, 40),
         (352, -124, 57),
@@ -756,7 +777,7 @@ def track_chunks():
         (-330, 338, 248),
         (-355, 340, SILL_Z + 6),
     ]
-    return [("chunk1", chunk1), ("chunk2", chunk2, False), ("chunk2b", chunk2b, False), ("chunk3", chunk3)]
+    return [("chunk1", chunk1), ("chunk2", chunk2, False), ("chunk3", chunk3)]
 
 
 SURFACES = [
@@ -769,6 +790,53 @@ SURFACES = [
     ("wardrobe top", WARDROBE_X, 345, WARDROBE_W + 6, 72, 248),
     ("floor", 0, 0, ROOM_X, ROOM_Y, 0),
 ]
+
+
+
+REFINE = [
+    ("bed_base", 2.0, 3), ("bed_mattress", 4.0, 4), ("bed_duvet", 4.0, 4),
+("bed_headboard", 2.0, 3), ("bed_sheet_band", 2.0, 3),
+    ("desk_top", 2.0, 3), ("desk_drawers", 1.5, 2), ("desk_leg_0", 1.0, 2),
+    ("desk_leg_1", 1.0, 2), ("monitor_body", 1.5, 2), ("monitor_stand", 1.0, 2),
+    ("keyboard", 0.8, 2), ("mouse", 0.6, 2),
+    ("dresser_body", 2.0, 3), ("dresser_top", 1.5, 2),
+    ("shelf_back", 1.0, 2), ("shelf_side_l", 1.0, 2), ("shelf_side_r", 1.0, 2),
+    ("wardrobe_body", 2.0, 3), ("wardrobe_top", 1.5, 2), ("wardrobe_inside", 1.0, 2),
+    ("toychest_body", 2.0, 3), ("toychest_lid", 1.5, 2),
+    ("chair_seat", 3.0, 3), ("chair_back", 3.0, 3),
+    ("rug", 0.6, 2), ("rug_inner", 0.6, 2),
+]
+
+# duplicates removed
+for i in range(4):
+    REFINE.append(("shelf_board_%d" % i, 0.8, 2))
+    REFINE.append(("desk_drawer_%d" % i, 0.6, 2))
+    REFINE.append(("dresser_drawer_%d" % i, 0.6, 2))
+for side in (-1, 1):
+    REFINE.append(("wardrobe_door_%d" % side, 1.2, 2))
+for i in range(3):
+    REFINE.append(("desk_drawer_%d" % i, 0.6, 2))
+    REFINE.append(("dresser_drawer_%d" % i, 0.6, 2))
+
+# duplicates removed
+for i in range(4):
+    REFINE.append(("shelf_board_%d" % i, 0.8, 2))
+    REFINE.append(("desk_drawer_%d" % i, 0.6, 2))
+    REFINE.append(("dresser_drawer_%d" % i, 0.6, 2))
+
+
+def refine_models():
+    """Bevel the furniture that is still a raw box, so it reads as a made object."""
+    done = set()
+    for name, width, segments in REFINE:
+        if name in done:
+            continue
+        obj = bpy.data.objects.get(name)
+        if obj is None:
+            continue
+        soft(obj, width, segments)
+        done.add(name)
+    return len(done)
 
 
 def clip_report(paths, limit=14):
@@ -851,15 +919,34 @@ def main(save=True):
     build_toys()
     build_ramp_book()
 
+    print('AUDIT refined models: %d' % refine_models())
     paths = [(item[0], build_chunk(item[0], item[1], item[2] if len(item) > 2 else True)) for item in track_chunks()]
     bridges = add_bridges(paths)
     print("AUDIT bridges at crossings: %d" % bridges)
 
     sun_data = bpy.data.lights.new("Sun", type="SUN")
-    sun_data.energy = 3.2
+    sun_data.energy = 3.0
+    sun_data.angle = math.radians(9)
     sun = bpy.data.objects.new("Sun", sun_data)
     bpy.context.scene.collection.objects.link(sun)
-    sun.rotation_euler = (math.radians(44), 0, math.radians(28))
+    sun.rotation_euler = (math.radians(52), 0, math.radians(34))
+
+    fill_data = bpy.data.lights.new("Fill", type="AREA")
+    fill_data.energy = 900000.0
+    fill_data.size = 700
+    fill = bpy.data.objects.new("Fill", fill_data)
+    bpy.context.scene.collection.objects.link(fill)
+    fill.location = (0, 240, 420)
+    fill.rotation_euler = (math.radians(18), 0, 0)
+
+    rim_data = bpy.data.lights.new("Rim", type="AREA")
+    rim_data.energy = 600000.0
+    rim_data.size = 500
+    rim_data.color = (0.72, 0.82, 1.0)
+    rim = bpy.data.objects.new("Rim", rim_data)
+    bpy.context.scene.collection.objects.link(rim)
+    rim.location = (-260, -330, 380)
+    rim.rotation_euler = (math.radians(-38), 0, math.radians(-32))
     world = bpy.data.worlds.new("World")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.58, 0.65, 0.72, 1)
@@ -871,6 +958,7 @@ def main(save=True):
         render("book", (110, 90, 120), (0, -80, 30), lens=28),
         render("loop", (300, 300, 190), (150, 95, 50), lens=26),
         render("wardrobe", (60, 90, 210), (-200, 350, 165), lens=26),
+        render("bed", (BED_X + 300, BED_Y + 180, 190), (BED_X, BED_Y - 30, 50), lens=38),
     ]
 
     for row in audit(paths):

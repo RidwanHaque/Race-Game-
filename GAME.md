@@ -16,10 +16,10 @@ two people who cannot do each other's job.
 | — | **Workflow** | **done** — repo, toolchain, skills, static gates |
 | 0 | Concept / study | not started |
 | 1 | Design + economy | rules v1 written (`GAME.md` → Race rules); economy not started |
-| 2 | World | in progress — bedroom circuit generated at run time (`RoomBuilder`, `TrackBuilder`, `World`); the geometry is parts, not meshes, so it is queued for a Blender art pass |
+| 2 | World | in progress — 44 stud road with tagged walls on both sides, bedroom props built from the path (`TrackProps`); geometry is still parts, so it is queued for a Blender art pass |
 | 3 | Models | in progress — HexTech imported, scaled and placed in `Workspace.Cars`; Aquatic and Cybertronian are still Blender-only |
 | 4 | Systems | in progress — race state machine, checkpoint validation, HUD binding and the hover car (`CarService`, `CarClient`) in `src/`, gated |
-| 5 | UI | in progress — style kit + driver HUD **built in Studio** (`StarterGui.RaceUI`); gunner HUD, lobby, results, pause, touch not built |
+| 5 | UI | in progress — style kit + driver HUD in Studio (`StarterGui.RaceUI`), lobby/vote/car-select drawn by `LobbyClient`, motion pass on cards, chips, countdown, HUD and results; gunner HUD, pause and touch not built |
 | 6 | VFX | not started |
 | 7 | Audio | not started |
 | 8 | QA | not started |
@@ -155,6 +155,11 @@ the shape, not the tuning.
   sits `HoverClearance = 0.12` above the road it is on, measured from the hull's own
   half-height — measured in Studio as 0.12 studs (it used to be 0.53, which read as
   floating).
+- **One nose convention, everywhere.** The model's nose is its local -Z, so a
+  body CFrame looks *away* from travel (`lookAt(p, p - forward)`), travel is the
+  body's +Z, and every start CFrame has +Z down the track. Two places disagreed
+  with this and the first drive on the new circuit left the line backwards and
+  fell out of the room; both are fixed. Do not flip one without measuring travel.
 - The car rides the surface: **up** is state, not a constant. A ray cast along the
   car's own up finds the road, the nose is carried around by the same rotation that
   carries up, so the same code climbs ramps, banks and the vertical loop (inside the
@@ -173,20 +178,34 @@ the shape, not the tuning.
 - Room: floor, four walls, window with sky, bed + pillows + blanket, teddy sitting on
   the bed, desk with lamp and monitor, bookshelf, toy chest, rug, giant toy car, toy
   blocks, marbles, and the lobby stage on the floor at the foot of the room.
-- Circuit: closed ribbon, `Deck_N` parts in path order. Ramp up 24, long hill 34,
-  four 90° corners — two banked 27° and one 24°, the sharpest the rectangles can
-  take without the loop closing short — and a full vertical loop (radius 24,
-  45 studs tall) on the right straight. 12 checkpoint arches.
+- Circuit: closed ribbon, `Deck_N` parts in path order, **44 studs wide** (four
+  cars abreast). It starts under the desk, climbs a giant open book (rise 42),
+  corners sharply past a wall of dominoes, passes through a shoe box, takes the
+  vertical loop (radius 44, 88 studs tall) and hills over the rug on a stack of
+  books. Four 90° corners, banked 24/10/22/22. 12 checkpoint arches.
+- The shape is checked before it ships: a throwaway turtle simulation must report a
+  closure gap near zero and bounds inside the room, or the numbers change. Current
+  build: 118 segments, x -126..140, z -116..200.
+- **A wall down both sides of every segment** (tagged `RaceBarrier`, capped). The
+  car is moved by script, so the wall is enforced in `CarService`: the car's
+  lateral offset is read in the road segment's own frame and clamped to
+  `Width/2 - WallInset` (16 studs). Measured pressing into a wall: 16.5 studs
+  including the 4 stud height offset, and the car stayed on the deck.
 - Gate 1 is on the first node, so the start line, the lap line and the car's start
   are the same place. The periodic gates keep clear of both ends; otherwise one
   lands on the start line and you see two arches in one place.
 - The bedroom has a ceiling, a door with jambs and a handle, curtains and a rail on
   the window, and two posters: the door especially is the human-scale object that
   makes the car read as a toy.
-- The design is authored at full size and scaled by `FOOTPRINT_SCALE = 0.8` in
-  `World.server.luau`, so it fits inside the ring the furniture leaves free.
-- Items: 52 crates in rows of four along the track, tagged `RaceItem`, respawning
-  after `ItemLifetime`. Kinds alternate Bolt / Boost / Shield.
+- The design is authored at room size. The old `FOOTPRINT_SCALE = 0.8` is gone:
+  scaling the path moved it off the props fitted to it.
+- Items: 60 crates in rows of five along the track, tagged `RaceItem`, respawning
+  after `ItemLifetime`. Kinds alternate Bolt / Boost / Shield. Crates are 4.2
+  studs and cut at 45°: 6 stud neon cubes read as a glowing wall across the road.
+- Scenery that the track runs over is built by `src/server/TrackProps.luau` from
+  the path itself: the book ramp, its spine and book-pile supports, the shoe-box
+  tunnel with its lid and label, the dominoes outside the sharp corner, and the
+  book stack under the hill. Move a node and the toys move with it.
 - Map vote changes the circuit variant (mirror X, or swap X/Z) **and** the lighting
   (`Config.Maps`: Saturday Morning, Rainy Afternoon, After Bedtime).
 

@@ -16,7 +16,7 @@ two people who cannot do each other's job.
 | — | **Workflow** | **done** — repo, toolchain, skills, static gates |
 | 0 | Concept / study | not started |
 | 1 | Design + economy | rules v1 written (`GAME.md` → Race rules); economy not started |
-| 2 | World | not started |
+| 2 | World | in progress — bedroom circuit generated at run time (`RoomBuilder`, `TrackBuilder`, `World`); the geometry is parts, not meshes, so it is queued for a Blender art pass |
 | 3 | Models | in progress — HexTech imported, scaled and placed in `Workspace.Cars`; Aquatic and Cybertronian are still Blender-only |
 | 4 | Systems | in progress — race state machine, checkpoint validation, HUD binding and the hover car (`CarService`, `CarClient`) in `src/`, gated |
 | 5 | UI | in progress — style kit + driver HUD **built in Studio** (`StarterGui.RaceUI`); gunner HUD, lobby, results, pause, touch not built |
@@ -29,6 +29,7 @@ Nothing gets built past a phase until the phase before it is signed off.
 
 ## Decisions so far
 
+- **Visible art is modelled in Blender, not built from parts.** Decided 2026-12-10 after the owner looked at the generated circuit: the geometry and the lap logic held up, the look did not. Script-created parts are now for invisible things (gates, sensors, spawns) and for placing meshes. Every asset gets a headless Blender render that is looked at before import (`tools/render-car.py`), then a second look in Play mode for scale next to the car. Vault: `Racing/10-Pipelines/Blender-First-Modelling.md`.
 - **New universe, new place.** Not a PortalPalooza mode.
 - **GitHub + Rojo from day one.** Files are the source of truth.
 - **Hover chassis**, not wheels — but moved kinematically, not by actuators. The

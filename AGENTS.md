@@ -93,6 +93,33 @@ look it up; do not guess from a name that sounds right.
 - One slice at a time. A slice is playable and verified before the next starts.
 - No new dependency, service or generated asset without a stated reason.
 
+## Art: Blender, not Studio parts
+
+Everything a player can see is modelled in Blender and imported as a mesh.
+Script-created parts are for invisible things — gates, sensors, spawns, kill
+planes — and for placing meshes. Decided 2026-12-10, after the generated circuit
+looked bad to the owner while its logic worked.
+
+- Render every asset headless and look at the render before it goes in game:
+  `blender -b "X.blend" --python tools/render-car.py -- ui/shots/out.png 35`.
+- Then look at it in Play mode next to the car: a render proves shape, not scale.
+- Export rules: `roblox-blender-pipeline` account skill (−Z forward, Y up, origin
+  at the feet, transforms applied, palette colours as sRGB).
+- Vault note: `Racing/10-Pipelines/Blender-First-Modelling.md`.
+
+## Vault upkeep — do it without being asked
+
+The Obsidian vault section `Racing/` is context for the next session, and it goes
+stale fast. Update it in the same session as the work, before the final message:
+
+1. Rewrite `Racing/60-Agent-Handoff/Racing-Handoff.md` if the state changed.
+2. Add a dated note in `Racing/50-Session-Log/`.
+3. Add every lesson that cost time to `Racing/70-Lessons/Lessons-Learned.md`.
+4. Keep `GAME.md` as the only status owner; the vault links to it.
+
+A session is not finished until the vault says what the session did. Vault home:
+`Racing/Racing.md`.
+
 ## Git
 
 - One slice or one fix per commit. Subject: what changed. Body: why.

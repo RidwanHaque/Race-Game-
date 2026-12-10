@@ -52,6 +52,9 @@ type Chassis = {
 	-- Seconds of unbroken air time: a car that leaves the loop is inverted and
 	-- its own `up` points at the sky, so it could never find the floor again.
 	airborne: number,
+	-- Seconds spent on a surface that is not road. The room floor is right under
+	-- the track, so leaving it must be noticed, not waited out.
+	offRoad: number,
 	-- Where to put the car back after a fall: the last gate it crossed.
 	lastCheckpoint: CFrame,
 }
@@ -149,8 +152,8 @@ local function build(): Chassis?
 		model = model,
 		body = body,
 		driverSeat = driverSeat :: Seat,
-		-- The nose is -Z_local, so the nose vector is the negated Z axis.
-		forward = -body.CFrame.ZVector,
+		-- The model's nose is its local -Z, so travel is the body's +Z.
+		forward = body.CFrame.ZVector,
 		velocity = Vector3.zero,
 		up = body.CFrame.YVector,
 		-- Measured, not assumed: this is the number that decides whether the car
@@ -160,6 +163,7 @@ local function build(): Chassis?
 		lastPublished = 0,
 		filter = { model },
 		airborne = 0,
+		offRoad = 0,
 		lastCheckpoint = body.CFrame,
 	}
 end
@@ -201,7 +205,10 @@ local function placeAt(cframe: CFrame, lift: number?)
 	end
 	local target = if lift then cframe + Vector3.new(0, lift, 0) else cframe
 	chassis.model:PivotTo(target)
-	chassis.forward = -target.ZVector
+	-- The start CFrame is built facing down the track, so its +Z is the travel
+	-- direction. Taking -Z here aimed the car at the back wall: the first drive
+	-- test after the new circuit left the line backwards and fell out of the room.
+	chassis.forward = target.ZVector
 	chassis.up = target.YVector
 	chassis.velocity = Vector3.zero
 	chassis.airborne = 0
@@ -334,6 +341,33 @@ end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
+local TRACK = Config.Track
+
+-- Walls. The car is moved by script, so a barrier is not something physics stops:
+-- it is a clamp. The clamp is done in the road's own frame, not the car's: the
+-- segment the car is standing on knows where its centreline is, so the car's
+-- lateral offset is read directly and pushed back to the widest legal line. A
+-- sideways ray from the car was the first attempt and it was wrong: with the car
+-- angled at the wall, its own "right" is diagonal, so the measured distance is
+-- longer than the real offset and the car got 21 studs off a 22 stud half-width.
+local function keepOnRoad(deck: BasePart, chassis: Chassis, ridePosition: Vector3): Vector3
+	local allowed = TRACK.Width * 0.5 - TRACK.WallInset
+	local localPosition = deck.CFrame:PointToObjectSpace(ridePosition)
+	if math.abs(localPosition.X) <= allowed then
+		return ridePosition
+	end
+	local side = if localPosition.X > 0 then 1 else -1
+	local lateralAxis = deck.CFrame.XVector
+	-- Kill the speed going into the wall; keep the speed along it, so a scrape
+	-- slows the car instead of stopping it dead.
+	local sideways = chassis.velocity:Dot(lateralAxis)
+	if sideways * side > 0 then
+		chassis.velocity -= lateralAxis * sideways
+	end
+	localPosition = Vector3.new(side * allowed, localPosition.Y, localPosition.Z)
+	return deck.CFrame:PointToWorldSpace(localPosition)
+end
+
 local function step(delta: number)
 	local chassis = car
 	if not chassis then
@@ -424,6 +458,19 @@ local function step(delta: number)
 		end
 	end
 
+	-- Off the road. The room floor sits eight studs under the track, so a car that
+	-- squeezes past a wall would otherwise keep driving on the floorboards. On a
+	-- real road it is on the road; on anything else, it goes back to the last gate.
+	if ground and ground.Instance:GetAttribute("RaceRoad") ~= true then
+		chassis.offRoad += stepSeconds
+		if chassis.offRoad > 1.2 then
+			placeAt(chassis.lastCheckpoint, 2)
+			return
+		end
+	else
+		chassis.offRoad = 0
+	end
+
 	local targetUp = if ground then ground.Normal else chassis.up
 	local upAlpha = 1 - math.exp(-CAR.SurfaceFollow * stepSeconds)
 
@@ -508,14 +555,17 @@ local function step(delta: number)
 	if ground then
 		-- Ride the surface: belly `HoverClearance` above the road, along its normal.
 		local ridePosition = ground.Position + targetUp * (chassis.halfHeight + CAR.HoverClearance)
-		body.CFrame = CFrame.lookAt(ridePosition, ridePosition + forward, chassis.up)
+		ridePosition = keepOnRoad(ground.Instance, chassis, ridePosition)
+		-- The model's nose is local -Z, so the CFrame looks *away* from travel:
+		-- lookAt aims local +Z at the target, and that has to be the tail.
+		body.CFrame = CFrame.lookAt(ridePosition, ridePosition - forward, chassis.up)
 	else
 		-- Airborne: keep the line and fall, but not faster than the ground probe can
 		-- see: at 20 steps a second a 400 studs/s fall moves 20 studs per step and
 		-- the probe reaches 31.
 		local falling = chassis.velocity.Y - 220 * stepSeconds
 		chassis.velocity += Vector3.new(0, math.max(falling, -400) - chassis.velocity.Y, 0)
-		body.CFrame = CFrame.lookAt(moved, moved + forward, chassis.up)
+		body.CFrame = CFrame.lookAt(moved, moved - forward, chassis.up)
 	end
 
 	-- Out of the room: back to the last gate. Without this one bad exit from
@@ -551,7 +601,7 @@ if car then
 	local function syncToBody()
 		local chassis = car
 		if chassis and chassis.velocity.Magnitude < 0.5 then
-			chassis.forward = -chassis.body.CFrame.ZVector
+			chassis.forward = chassis.body.CFrame.ZVector
 			chassis.up = chassis.body.CFrame.YVector
 		end
 	end

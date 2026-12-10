@@ -7,8 +7,58 @@
 -- passes in.
 
 local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
 
 local DESIGN = Vector2.new(1920, 1080)
+
+-- Motion ---------------------------------------------------------------------
+--
+-- Bars glide instead of snapping and a changed lap or position punches its
+-- label, so the HUD reads as reacting to the car rather than being repainted.
+-- Every animated property has one live tween, keyed by element and slot, so a
+-- second change cancels the first instead of stacking.
+
+local BAR_GLIDE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local PUNCH = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local SLIDE = TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local liveTweens: { [Instance]: { [string]: Tween } } = {}
+
+local function tweenTo(
+	object: Instance,
+	slot: string,
+	info: TweenInfo,
+	goals: { [string]: any }
+): Tween
+	local bySlot = liveTweens[object]
+	if not bySlot then
+		bySlot = {}
+		liveTweens[object] = bySlot
+	end
+	local previous = bySlot[slot]
+	if previous then
+		previous:Cancel()
+	end
+	local created = TweenService:Create(object, info, goals :: any)
+	bySlot[slot] = created
+	created:Play()
+	return created
+end
+
+-- Scale a label up and let it settle back. The UIScale is created once and
+-- reused, so a pulse allocates nothing after the first call.
+local function punch(object: GuiObject, strength: number)
+	local scale = object:FindFirstChild("PulseScale")
+	if not scale or not scale:IsA("UIScale") then
+		local created = Instance.new("UIScale")
+		created.Name = "PulseScale"
+		created.Parent = object
+		scale = created
+	end
+	local uiScale = scale :: UIScale
+	uiScale.Scale = strength
+	tweenTo(uiScale, "pulse", PUNCH, { Scale = 1 })
+end
 
 local HudBinder = {}
 HudBinder.__index = HudBinder
@@ -19,6 +69,9 @@ export type HudBinder = typeof(setmetatable(
 		root: Frame,
 		scale: UIScale,
 		missing: { string },
+		lastLap: number,
+		lastPlace: number,
+		lastItem: string?,
 	},
 	HudBinder
 ))
@@ -50,7 +103,15 @@ function HudBinder.new(gui: ScreenGui): HudBinder
 	gui.ScreenInsets = Enum.ScreenInsets.None
 	gui.IgnoreGuiInset = true
 
-	local self = setmetatable({ gui = gui, root = root, scale = scale, missing = {} }, HudBinder)
+	local self = setmetatable({
+		gui = gui,
+		root = root,
+		scale = scale,
+		missing = {},
+		lastLap = 0,
+		lastPlace = 0,
+		lastItem = nil,
+	}, HudBinder)
 	self:_fit()
 
 	local camera = workspace.CurrentCamera
@@ -104,7 +165,11 @@ function HudBinder._setBar(self: HudBinder, name: string, fraction: number)
 	end
 	local fill = bar:FindFirstChild("F")
 	if fill and fill:IsA("Frame") then
-		fill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+		local clamped = math.clamp(fraction, 0, 1)
+		local goal = UDim2.fromScale(clamped, 1)
+		-- A short glide, not a snap: the bar is the only readout that changes
+		-- every frame, so it is the one that looks worst when it jumps.
+		tweenTo(fill, "fill", BAR_GLIDE, { Size = goal })
 	end
 end
 
@@ -113,10 +178,24 @@ end
 function HudBinder:setPlace(place: number, total: number)
 	self:_setText("PositionValue", if place > 0 then `P{place}` else "P?")
 	self:_setText("PositionOf", `OF {math.max(total, 1)} CARS`)
+	if place > 0 and place ~= self.lastPlace then
+		self.lastPlace = place
+		local label = find(self.root, "PositionValue")
+		if label and label:IsA("TextLabel") then
+			punch(label, if place == 1 then 1.5 else 1.3)
+		end
+	end
 end
 
 function HudBinder:setLap(lap: number, total: number)
 	self:_setText("LapText", `LAP {math.clamp(lap, 1, total)}/{total}`)
+	if lap ~= self.lastLap then
+		self.lastLap = lap
+		local label = find(self.root, "LapText")
+		if label and label:IsA("TextLabel") then
+			punch(label, 1.4)
+		end
+	end
 end
 
 function HudBinder:setLapProgress(fraction: number)
@@ -160,12 +239,41 @@ function HudBinder:setItem(name: string?)
 	if name then
 		self:_setText("ItemNameFilled", string.upper(name))
 	end
+	-- One pop when an item arrives, none while it sits in the socket.
+	if name ~= self.lastItem then
+		self.lastItem = name
+		if hasItem then
+			punch(filled, 1.45)
+		else
+			punch(empty, 1.15)
+		end
+	end
 end
 
 function HudBinder:setWarning(visible: boolean)
 	local banner = find(self.root, "WarningBanner")
-	if banner and banner:IsA("GuiObject") then
-		banner.Visible = visible
+	if not banner or not banner:IsA("GuiObject") then
+		return
+	end
+	local shown = banner:GetAttribute("Shown")
+	local wasVisible = shown == true
+	if visible == wasVisible then
+		return
+	end
+	banner:SetAttribute("Shown", visible)
+	local home = banner.Position
+	if visible then
+		banner.Visible = true
+		banner.Position = home + UDim2.fromOffset(0, -18)
+		tweenTo(banner, "slide", SLIDE, { Position = home })
+	else
+		local leaving =
+			tweenTo(banner, "slide", SLIDE, { Position = home + UDim2.fromOffset(0, -18) })
+		leaving.Completed:Once(function()
+			if banner:GetAttribute("Shown") ~= true then
+				banner.Visible = false
+			end
+		end)
 	end
 end
 

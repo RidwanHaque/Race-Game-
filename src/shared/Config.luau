@@ -67,15 +67,21 @@ local Config = {
 	},
 
 	Track = {
-		Width = 30,
-		Thickness = 2,
-		-- Surface offset above the ribbon point, so the road top is where the
-		-- centreline says it is.
-		RailHeight = 3.2,
-		RailWidth = 1.2,
+		-- Wide enough for four cars abreast: the car is 8.8 studs across, and a
+		-- 30 stud road left no room to overtake without touching a wall.
+		Width = 44,
+		Thickness = 2.4,
+		-- A wall down both sides of every segment. The car is moved by script, so
+		-- these numbers are read twice: once to build the wall, and once by
+		-- CarService to clamp the car inside it.
+		BarrierHeight = 9,
+		BarrierWidth = 2.6,
+		-- How far the car's centre may sit from the track centreline. Less than
+		-- Width/2 so the hull never clips through the wall it is pressed against.
+		WallInset = 6,
 		-- Item rows: one row every ItemRowSpacing studs of track, items across it.
-		ItemRowSpacing = 110,
-		ItemsPerRow = 4,
+		ItemRowSpacing = 120,
+		ItemsPerRow = 5,
 		ItemLifetime = 12,
 	},
 

@@ -10,12 +10,17 @@
 -- Everything is generated at run time, so the circuit is source code, not a pile
 -- of Studio parts that nobody can diff.
 
+local CollectionService = game:GetService("CollectionService")
+
 local Track = {}
+
+local BARRIER_TAG = "RaceBarrier"
 
 export type Node = {
 	position: Vector3,
 	up: Vector3,
-	-- Distance walked along the path up to this node; used to space item rows.
+	-- Distance walked along the path up to this node; used to space item rows and
+	-- to place scenery where a feature starts and ends.
 	distance: number,
 }
 
@@ -208,6 +213,15 @@ local function segmentFrame(a: Node, b: Node): (CFrame, number)
 	return CFrame.fromMatrix(midpoint, unitForward:Cross(up.Unit), up.Unit), length
 end
 
+export type Options = {
+	width: number,
+	thickness: number,
+	-- Walls down both sides. The car is kinematic, so the geometry alone cannot
+	-- stop it: CarService reads the same numbers and probes for these walls.
+	barrierHeight: number,
+	barrierWidth: number,
+}
+
 export type BuiltTrack = {
 	model: Model,
 	nodes: { Node },
@@ -217,28 +231,33 @@ export type BuiltTrack = {
 	-- counted: the line the player crosses at the start is the one that ends
 	-- the lap.
 	lineCFrame: CFrame,
+	segments: number,
+	barriers: number,
+	checkpoints: number,
 }
 
--- Build the road, rails, checkpoints and item spawn points for a path.
-function Track.build(
-	parent: Instance,
-	nodes: { Node },
-	options: { width: number, thickness: number, railHeight: number, railWidth: number }
-): BuiltTrack
+-- Build the road, barriers, checkpoints and start line for a path.
+function Track.build(parent: Instance, nodes: { Node }, options: Options): BuiltTrack
 	local model = Instance.new("Model")
 	model.Name = "Circuit"
 
 	local roadColor = Color3.fromRGB(238, 132, 61)
 	local altColor = Color3.fromRGB(58, 132, 196)
-	local railColor = Color3.fromRGB(250, 214, 96)
+	-- Toy-track orange, with lighter caps, so the walls read as part of a plastic
+	-- race set rather than as scaffolding.
+	local barrierColor = Color3.fromRGB(244, 168, 92)
+	local capColor = Color3.fromRGB(250, 236, 198)
 
 	local checkpoints: { Part } = {}
 	local checkpointEvery = math.max(1, math.floor(#nodes / 12))
+	local segments = 0
+	local barriers = 0
 
 	for index = 1, #nodes - 1 do
 		local a, b = nodes[index], nodes[index + 1]
 		local frame, length = segmentFrame(a, b)
 		if length > 0.001 then
+			segments += 1
 			local color = if index % 9 == 0 then altColor else roadColor
 			local deck = part(
 				`Deck_{index}`,
@@ -248,26 +267,50 @@ function Track.build(
 				Enum.Material.SmoothPlastic
 			)
 			deck.CanQuery = true
+			-- The car's ground probe has to tell road from scenery: the room floor is
+			-- 8 studs under the track, and without this tag a car that leaves the road
+			-- happily drives around on it.
+			deck:SetAttribute("RaceRoad", true)
+			CollectionService:AddTag(deck, "RaceRoad")
 			deck.Parent = model
 
-			-- Rails on the long straights and turns; skipped inside the loop where
-			-- the geometry is already tight.
-			if index % 3 == 0 then
-				for _, side in { -1, 1 } do
-					local rail = part(
-						`Rail_{index}_{side > 0 and "R" or "L"}`,
-						Vector3.new(options.railWidth, options.railHeight, length),
-						frame
-							* CFrame.new(
-								side * (options.width * 0.5 - options.railWidth * 0.5),
-								options.railHeight * 0.5,
-								0
-							),
-						railColor,
-						Enum.Material.SmoothPlastic
-					)
-					rail.Parent = model
-				end
+			-- A wall down both sides of every segment, with a painted cap. The
+			-- walls are tagged so the car can find them with a lateral probe: they
+			-- are CanQuery=false, which keeps the surface ray from riding them.
+			for _, side in { -1, 1 } do
+				local wall = part(
+					`Barrier_{index}_{side > 0 and "R" or "L"}`,
+					Vector3.new(options.barrierWidth, options.barrierHeight, length + 0.4),
+					frame
+						* CFrame.new(
+							side * (options.width * 0.5 + options.barrierWidth * 0.5),
+							options.barrierHeight * 0.5,
+							0
+						),
+					if side > 0 then barrierColor else altColor,
+					Enum.Material.SmoothPlastic
+				)
+				wall.CanQuery = true
+				wall:SetAttribute("RaceBarrier", true)
+				CollectionService:AddTag(wall, BARRIER_TAG)
+				wall.Parent = model
+				barriers += 1
+
+				local cap = part(
+					`BarrierCap_{index}_{side > 0 and "R" or "L"}`,
+					Vector3.new(options.barrierWidth + 0.6, 0.6, length + 0.4),
+					frame
+						* CFrame.new(
+							side * (options.width * 0.5 + options.barrierWidth * 0.5),
+							options.barrierHeight + 0.3,
+							0
+						),
+					capColor,
+					-- Smooth, not neon: neon caps at this size blew out to a white band
+					-- that read as glare through the chase camera.
+					Enum.Material.SmoothPlastic
+				)
+				cap.Parent = model
 			end
 
 			-- Gate 1 sits on the very first node: that is the start/finish line, on
@@ -294,8 +337,13 @@ function Track.build(
 				for _, side in { -1, 1 } do
 					part(
 						`GatePost_{order}_{side > 0 and "R" or "L"}`,
-						Vector3.new(1.2, 18, 1.2),
-						frame * CFrame.new(side * (options.width * 0.5 + 1.2), 9, 0),
+						Vector3.new(1.6, 22, 1.6),
+						frame
+							* CFrame.new(
+								side * (options.width * 0.5 + options.barrierWidth + 1.6),
+								11,
+								0
+							),
 						Color3.fromRGB(255, 206, 112),
 						Enum.Material.SmoothPlastic
 					).Parent =
@@ -303,15 +351,15 @@ function Track.build(
 				end
 				local banner = part(
 					`GateBanner_{order}`,
-					Vector3.new(options.width + 4, 2.4, 1.6),
-					frame * CFrame.new(0, 18.5, 0),
+					Vector3.new(options.width + 10, 3, 2),
+					frame * CFrame.new(0, 22.5, 0),
 					Color3.fromRGB(232, 106, 96),
 					Enum.Material.SmoothPlastic
 				)
 				banner.Parent = model
 				gate:SetAttribute("Order", #checkpoints + 1)
 				gate.Parent = model
-				game:GetService("CollectionService"):AddTag(gate, "RaceCheckpoint")
+				CollectionService:AddTag(gate, "RaceCheckpoint")
 				table.insert(checkpoints, gate)
 			end
 		end
@@ -329,8 +377,8 @@ function Track.build(
 		local up = gateFrame.YVector
 		local forward = gateFrame.ZVector
 		-- The gate's own CFrame is 8 studs above the road (its centre), so the road
-		-- at the line is that minus 8; the car starts 4 above it, like the old start
-		-- frame, and CarService snaps it the rest of the way down.
+		-- at the line is that minus 8; the car starts 4 above it, and CarService
+		-- snaps it the rest of the way down.
 		local roadPosition = gateFrame.Position - up * 8
 		lineCFrame = CFrame.lookAt(roadPosition, roadPosition + forward * 4)
 		startCFrame =
@@ -350,6 +398,9 @@ function Track.build(
 		nodes = nodes,
 		startCFrame = startCFrame,
 		lineCFrame = lineCFrame,
+		segments = segments,
+		barriers = barriers,
+		checkpoints = #checkpoints,
 	}
 end
 

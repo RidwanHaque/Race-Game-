@@ -13,8 +13,8 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-ROOM_X = 900.0
-ROOM_Y = 720.0
+ROOM_X = 1080.0
+ROOM_Y = 760.0
 ROOM_Z = 260.0
 WALL = 10.0
 
@@ -25,26 +25,26 @@ RAIL_THICK = 2.0
 
 # Zones along the front wall (y = +360): door on the left, wardrobe in the middle,
 # window on the right. Nothing shares a footprint.
-DOOR_X = -380.0
+DOOR_X = -445.0
 DOOR_W = 100.0
 DOOR_H = 210.0
 SILL_Z = DOOR_H + 28.0
 
-WARDROBE_X = -150.0
+WARDROBE_X = -190.0
 WARDROBE_W = 240.0
 
-WINDOW_X = 180.0
+WINDOW_X = 230.0
 WINDOW_W = 150.0
 
 # Right wall: desk at the back, bookshelf at the front, a gap between them.
-DESK_Y = -200.0
-SHELF_Y = 170.0
+DESK_Y = -105.0
+SHELF_Y = 145.0
 
 # Back wall: bed on the left, dresser on the right.
 BED_X = -310.0
-BED_Y = -180.0
-DRESSER_X = 70.0
-DRESSER_Y = -322.0
+BED_Y = -195.0
+DRESSER_X = 330.0
+DRESSER_Y = -345.0
 
 M = {}
 MATERIALS = {
@@ -191,8 +191,8 @@ def build_room():
     box("door_frame_r", (DOOR_X + DOOR_W / 2 + 8, hy - 3, DOOR_H / 2 + 8), (16, 16, DOOR_H + 16), M["wood"])
     box("door_lintel", (DOOR_X, hy - 3, DOOR_H + 14), (DOOR_W + 48, 16, 16), M["wood"])
     box("door_sill", (DOOR_X, hy - 10, DOOR_H + 24), (DOOR_W + 56, 26, 10), M["wood_light"])
-    box("door_panel", (DOOR_X + 118, hy - 34, DOOR_H / 2), (140, 8, DOOR_H - 6), M["wood_light"])
-    box("door_knob", (DOOR_X + 62, hy - 42, 96), (8, 8, 8), M["metal"])
+    box("door_panel", (DOOR_X, hy - 18, DOOR_H / 2), (96, 10, DOOR_H - 8), M["wood_light"])
+    box("door_knob", (DOOR_X + 34, hy - 26, 100), (8, 8, 8), M["metal"])
 
     # Window in its own zone on the right of the front wall.
     box("window_glass", (WINDOW_X, hy - 4, 160), (WINDOW_W, 6, 130), M["screen"])
@@ -219,10 +219,10 @@ def build_room():
     # Wall art and fittings.
     box("poster", (-120, -hy + 4, 150), (120, 4, 90), M["duvet"])
     box("poster_frame", (-120, -hy + 2, 150), (132, 4, 100), M["white"])
-    box("poster_b", (330, -hy + 4, 165), (90, 4, 70), M["gold"])
+    box("poster_b", (200, -hy + 4, 222), (90, 4, 70), M["gold"])
     box("drawing", (30, -hy + 4, 175), (80, 4, 60), M["pink"])
-    box("clock", (200, -hy + 6, 200), (44, 6, 44), M["white"])
-    box("clock_face", (200, -hy + 10, 200), (34, 2, 34), M["plastic"])
+    box("clock", (40, -hy + 6, 214), (44, 6, 44), M["white"])
+    box("clock_face", (40, -hy + 10, 214), (34, 2, 34), M["plastic"])
     box("switch", (DOOR_X + 90, hy - 6, 110), (16, 4, 24), M["white"])
 
 
@@ -240,7 +240,7 @@ def build_bed():
 
 
 def build_desk():
-    cx, cy = 390.0, DESK_Y
+    cx, cy = 470.0, DESK_Y
     box("desk_top", (cx, cy, 82), (110, 170, 6), M["wood_light"])
     for side in (-1, 1):
         box("desk_leg_%d" % side, (cx, cy + side * 76, 40), (96, 8, 80), M["wood"])
@@ -271,7 +271,7 @@ def build_desk():
 
 
 def build_chair():
-    cx, cy = 300.0, -200.0
+    cx, cy = 380.0, -105.0
     box("chair_seat", (cx, cy, 48), (70, 70, 8), M["duvet"])
     box("chair_back", (cx, cy - 32, 82), (70, 8, 62), M["duvet"])
     box("chair_post", (cx, cy, 26), (10, 10, 44), M["metal"])
@@ -331,9 +331,9 @@ def build_shelf():
 
 
 def build_toys():
-    box("toychest_body", (-120, 80, 30), (150, 100, 60), M["teal"])
-    box("toychest_lid", (-120, 80, 62), (156, 106, 8), M["gold"])
-    sphere("beanbag", (-120, -250, 28), 50, M["rug_a"], scale=(1.1, 1.0, 0.6))
+    box("toychest_body", (60, 190, 30), (150, 100, 60), M["teal"])
+    box("toychest_lid", (60, 190, 62), (156, 106, 8), M["gold"])
+    sphere("beanbag", (-100, -270, 28), 50, M["rug_a"], scale=(1.1, 1.0, 0.6))
     box("teddy_body", (-230, -60, 66), (26, 22, 30), M["wood_light"])
     box("teddy_head", (-230, -60, 88), (20, 19, 19), M["wood_light"])
     for side in (-1, 1):
@@ -343,45 +343,45 @@ def build_toys():
     box("giraffe_neck", (-378, -30, 82), (10, 14, 30), M["gold"])
     box("giraffe_head", (-382, -30, 100), (18, 14, 12), M["gold"])
     # Telescope in the free front-left corner.
-    tx, ty = -420.0, 300.0
+    tx, ty = -500.0, 330.0
     for i in range(3):
         angle = math.radians(i * 120)
         box("tripod_leg_%d" % i, (tx + math.cos(angle) * 14, ty + math.sin(angle) * 14, 30), (6, 6, 64), M["metal"], yaw=math.degrees(angle))
     cyl("telescope_body", (tx, ty, 84), 9, 60, M["white"], axis="Y", yaw=20)
     cyl("telescope_lens", (tx, ty - 30, 84), 11, 8, M["screen"], axis="Y")
     # Laundry basket between the wardrobe and the window.
-    cyl("laundry_basket", (40, 300, 40), 40, 80, M["white"])
-    cyl("laundry_inside", (40, 300, 42), 35, 78, M["wall_low"])
+    cyl("laundry_basket", (100, 320, 40), 40, 80, M["white"])
+    cyl("laundry_inside", (100, 320, 42), 35, 78, M["wall_low"])
     for i in range(5):
-        sphere("laundry_%d" % i, (30 + i * 8, 290 + (i % 3) * 12, 76), 12, [M["duvet"], M["red"], M["sheet"], M["gold"], M["teal"]][i])
+        sphere("laundry_%d" % i, (90 + i * 8, 310 + (i % 3) * 12, 76), 12, [M["duvet"], M["red"], M["sheet"], M["gold"], M["teal"]][i])
     # Guitar on the left wall, clear of the bed.
-    gx, gy = -436.0, 140.0
+    gx, gy = -520.0, 100.0
     box("guitar_body", (gx, gy, 46), (16, 64, 84), M["wood_light"], tilt=8)
     box("guitar_neck", (gx, gy, 120), (8, 14, 76), M["wood"])
     box("guitar_head", (gx, gy, 160), (10, 20, 22), M["plastic"])
     cyl("guitar_hole", (gx, gy - 10, 60), 14, 4, M["plastic"], axis="X")
     # Toy garage on the open floor between the rug and the desk.
-    box("garage_body", (150, 220, 34), (90, 70, 68), M["red"])
-    box("garage_ramp", (150, 270, 26), (60, 50, 6), M["gold"], tilt=22)
+    box("garage_body", (250, 260, 34), (90, 70, 68), M["red"])
+    box("garage_ramp", (250, 310, 26), (60, 50, 6), M["gold"], tilt=22)
     for i in range(3):
-        box("garage_floor_%d" % i, (150, 220, 18 + i * 22), (94, 74, 4), M["white"])
+        box("garage_floor_%d" % i, (250, 260, 18 + i * 22), (94, 74, 4), M["white"])
     for i in range(9):
         box("brick_%d" % i, (60 + (i % 3) * 22, -40 + (i // 3) * 22, 8), (18, 12, 12),
             [M["red"], M["duvet"], M["gold"], M["green"]][i % 4], yaw=i * 17)
     for i in range(6):
         sphere("marble_%d" % i, (-170 + i * 14, -290, 5), 4, [M["duvet"], M["red"], M["gold"]][i % 3])
     for i in range(4):
-        box("toycar_%d" % i, (330 + i * 26, -300, 8), (20, 12, 10), [M["red"], M["duvet"], M["gold"], M["green"]][i], yaw=i * 8)
+        box("toycar_%d" % i, (450 + i * 26, -330, 8), (20, 12, 10), [M["red"], M["duvet"], M["gold"], M["green"]][i], yaw=i * 8)
     sphere("football", (-60, -300, 16), 16, M["white"])
     box("skateboard", (-40, -220, 6), (16, 76, 10), M["gold"], yaw=24)
-    box("backpack", (330, 60, 32), (50, 34, 64), M["duvet"])
+    box("backpack", (430, 300, 32), (50, 34, 64), M["duvet"])
     for i in range(2):
-        box("sneaker_%d" % i, (-390 + i * 40, 60, 10), (22, 40, 20), M["white"], yaw=i * 20)
-    cyl("bin", (-430, -260, 40), 26, 80, M["metal"])
-    cyl("plant_pot", (300, 320, 20), 22, 40, M["gold"])
-    box("plant_leaves", (300, 320, 60), (40, 40, 44), M["green"])
+        box("sneaker_%d" % i, (-470 + i * 40, 30, 10), (22, 40, 20), M["white"], yaw=i * 20)
+    cyl("bin", (-510, -240, 40), 26, 80, M["metal"])
+    cyl("plant_pot", (500, 200, 20), 22, 40, M["gold"])
+    box("plant_leaves", (500, 200, 60), (40, 40, 44), M["green"])
     for i in range(5):
-        box("book_floor_%d" % i, (-60 + i * 14, 240, 8 + (i % 2) * 12), (42, 34, 12),
+        box("book_floor_%d" % i, (-160 + i * 14, 250, 8 + (i % 2) * 12), (42, 34, 12),
             [M["red"], M["teal"], M["gold"]][i % 3], yaw=i * 23)
 
 
@@ -510,13 +510,13 @@ def add_ribbon(name, frames, offset, height, width, material):
 
 POST_SKIP = [
     (BED_X, BED_Y, 250, 350),
-    (390, DESK_Y, 120, 180),
+    (470, DESK_Y, 130, 190),
     (DRESSER_X, DRESSER_Y, 236, 80),
-    (-120, 80, 160, 110),
+    (60, 190, 160, 110),
     (WARDROBE_X, 330, WARDROBE_W + 10, 80),
     (426, SHELF_Y, 55, 214),
-    (300, -200, 80, 80),
-    (150, 220, 100, 80),
+    (380, -105, 80, 80),
+    (250, 260, 100, 80),
 ]
 
 
@@ -601,121 +601,129 @@ def add_bridges(paths):
 def track_chunks():
     launch = ramp_top(RAMP_LOW_Y + RAMP_LEN)
 
-    chunk1 = [  # door sill, down the door, up the book stairs, across the bed, onto the book, launch
-        (DOOR_X, 356, SILL_Z),
-        (DOOR_X, 318, 216),
-        (DOOR_X - 4, 280, 168),
-        (DOOR_X - 14, 244, 116),
-        (DOOR_X - 22, 212, 64),
-        (DOOR_X - 26, 186, 24),
-        (DOOR_X - 28, 160, 14),
-        (DOOR_X - 26, 120, 14),
-        (BED_X - 60, 70, 16),
-        (BED_X - 74, 46, 26),
-        (BED_X - 80, 24, 40),
-        (BED_X - 78, 4, 46),
-        (BED_X - 70, -60, 48),
-        (BED_X - 60, -140, 48),
-        (BED_X - 50, -220, 48),
-        (BED_X - 30, -280, 48),
-        (BED_X + 30, -312, 48),
-        (BED_X + 80, -306, 48),
-        (BED_X + 110, -286, 42),
-        (BED_X + 126, -262, 30),
-        (BED_X + 130, -235, 20),
-        (BED_X + 120, -210, 16),
-        # floor run to the dresser stairs on the back wall
-        (-60, -240, 16),
-        (0, -262, 20),
-        (30, -278, 32),
-        (45, -294, 54),
-        (60, -308, 80),
+    chunk1 = [  # door, down the door, up the bed, across it, dresser, down, floor, book, launch
+        (DOOR_X, 376, SILL_Z),
+        (DOOR_X, 340, 218),
+        (DOOR_X - 6, 300, 176),
+        (DOOR_X - 14, 262, 130),
+        (DOOR_X - 22, 228, 82),
+        (DOOR_X - 26, 200, 38),
+        (DOOR_X - 26, 176, 16),
+        (DOOR_X - 24, 150, 14),
+        # book stairs up the foot of the bed
+        (BED_X - 90, 110, 14),
+        (BED_X - 76, 84, 18),
+        (BED_X - 66, 56, 30),
+        (BED_X - 58, 28, 42),
+        (BED_X - 54, 4, 47),
+        # across the bed
+        (BED_X - 50, -60, 48),
+        (BED_X - 44, -140, 48),
+        (BED_X - 38, -220, 48),
+        (BED_X - 20, -290, 48),
+        (BED_X + 40, -330, 48),
+        (BED_X + 100, -330, 48),
+        (BED_X + 140, -310, 42),
+        (BED_X + 155, -286, 30),
+        (BED_X + 160, -258, 18),
+        (BED_X + 160, -230, 14),
+        # floor run along the back wall to the dresser stairs
+        (-40, -222, 14),
+        (40, -250, 16),
+        (90, -272, 22),
+        (150, -290, 30),
+        (200, -300, 42),
+        (240, -312, 60),
+        (265, -326, 86),
         # across the dresser top
-        (80, -318, 112),
-        (120, -322, 112),
-        (160, -318, 112),
-        # off the dresser, down to the floor in front of it
-        (182, -300, 96),
-        (188, -274, 68),
-        (182, -250, 42),
-        (166, -226, 24),
-        (150, -204, 16),
-        (100, -180, 14),
-        (50, -160, 14),
-        (10, -146, 16),
-        # up the big book on the rug, towards +Y, then launch
+        (300, -340, 115),
+        (340, -345, 115),
+        (390, -344, 115),
+        # off the dresser, down its front
+        (415, -326, 100),
+        (422, -300, 72),
+        (415, -274, 46),
+        (398, -250, 26),
+        (375, -228, 16),
+        (330, -212, 14),
+        (270, -204, 14),
+        (200, -196, 14),
+        (140, -188, 14),
+        (80, -176, 14),
+        (30, -160, 14),
+        # up the big book, then launch
         (RAMP_X, RAMP_LOW_Y, ramp_top(RAMP_LOW_Y) + 6),
         (RAMP_X, RAMP_LOW_Y + 40, ramp_top(RAMP_LOW_Y + 40) + 6),
         (RAMP_X, RAMP_LOW_Y + RAMP_LEN, launch + 6),
     ]
-    chunk2 = [  # land, around the loop, chair, up to the desk, off the desk edge
-        (RAMP_X, RAMP_LOW_Y + RAMP_LEN + 86, 16),
-        (20, 68, 14),
-        (50, 84, 14),
-        (85, 93, 14),
-        (112, 95, 14),
+    chunk2 = [  # land, through the loop, chair, up to the desk, off the desk
+        (RAMP_X, RAMP_LOW_Y + RAMP_LEN + 88, 16),
+        (30, 62, 14),
+        (70, 78, 14),
+        (105, 92, 14),
+        (130, 96, 14),
     ] + ring_points(LOOP_CENTRE, LOOP_RADIUS, 30, twist=34, yaw=LOOP_YAW) + [
-        (190, 84, 14),
-        (220, 60, 14),
-        (245, 20, 14),
-        (262, -40, 16),
-        (274, -110, 20),
-        (284, -160, 34),
-        (294, -188, 50),
-        (300, -200, 60),
-        (306, -216, 68),
-        (330, -226, 76),
-        (356, -232, 82),
-        (380, -228, 87),
-        (400, -206, 87),
-        (412, -184, 87),
-        (418, -160, 87),
-        (422, -136, 74),
-        (426, -112, 54),
+        (200, 84, 14),
+        (230, 52, 14),
+        (250, 0, 14),
+        (265, -60, 16),
+        (285, -110, 26),
+        (320, -132, 40),
+        (352, -124, 57),
+        (376, -112, 67),
+        (386, -128, 72),
+        (400, -150, 80),
+        (428, -170, 87),
+        (456, -174, 89),
+        (482, -162, 89),
+        (500, -140, 89),
+        (512, -112, 78),
+        (518, -82, 58),
     ]
-    chunk3 = [  # floor, shelf ramp, shelf run, front wall, wardrobe, hoop
-        (428, -86, 22),
-        (430, -50, 14),
-        (430, -10, 14),
-        (428, 30, 14),
-        (426, 60, 30),
-        (424, 92, 62),
-        (422, 120, 80),
-        (420, 170, 80),
-        (420, 220, 80),
-        (412, 256, 68),
-        (392, 284, 44),
-        (360, 302, 22),
-        (330, 312, 16),
-        (290, 322, 16),
-        (240, 330, 16),
-        (180, 336, 16),
-        (120, 338, 16),
-        (60, 338, 16),
-        (10, 336, 18),
-        (-40, 332, 24),
-        (-70, 330, 44),
-        (-80, 330, 90),
-        (-86, 328, 140),
-        (-96, 326, 190),
-        (-110, 324, 228),
-        (-130, 324, 250),
-        (-170, 326, 251),
-        (-220, 328, 251),
-        (-262, 330, 250),
-        (-292, 340, SILL_Z + 6),
+    chunk3 = [  # floor, shelf ramp, shelf, front wall, wardrobe, hoop
+        (520, -48, 22),
+        (522, -10, 14),
+        (520, 30, 16),
+        (512, 70, 30),
+        (504, 110, 58),
+        (496, 140, 80),
+        (494, 190, 80),
+        (492, 240, 80),
+        (482, 272, 70),
+        (462, 302, 44),
+        (435, 326, 22),
+        (400, 344, 16),
+        (350, 352, 16),
+        (290, 358, 16),
+        (220, 362, 16),
+        (150, 362, 16),
+        (80, 360, 16),
+        (10, 356, 18),
+        (-60, 350, 22),
+        # into the open wardrobe, climb inside, out over the top
+        (-100, 344, 34),
+        (-115, 338, 70),
+        (-125, 334, 120),
+        (-140, 332, 170),
+        (-155, 330, 214),
+        (-175, 330, 247),
+        (-200, 332, 254),
+        (-250, 336, 254),
+        (-300, 338, 250),
+        (-330, 338, 248),
+        (-355, 340, SILL_Z + 6),
     ]
     return [("chunk1", chunk1), ("chunk2", chunk2), ("chunk3", chunk3)]
 
 
 SURFACES = [
     ("mattress", BED_X, BED_Y, 232, 332, 44),
-    ("desk top", 390, DESK_Y, 110, 170, 85),
+    ("desk top", 470, DESK_Y, 110, 170, 85),
     ("dresser top", DRESSER_X, DRESSER_Y, 226, 70, 110),
     ("ramp book", RAMP_X, RAMP_LOW_Y + RAMP_LEN / 2, RAMP_WIDTH, RAMP_LEN, 44),
-    ("bookshelf", 426, SHELF_Y, 44, 204, 74),
-    ("chair seat", 300, -200, 70, 70, 52),
-    ("wardrobe top", WARDROBE_X, 330, WARDROBE_W + 6, 72, 248),
+    ("bookshelf", 494, SHELF_Y, 44, 204, 74),
+    ("chair seat", 380, -105, 70, 70, 52),
+    ("wardrobe top", WARDROBE_X, 345, WARDROBE_W + 6, 72, 248),
     ("floor", 0, 0, ROOM_X, ROOM_Y, 0),
 ]
 
@@ -744,6 +752,7 @@ def render(name, location, target, lens=40, res=(1000, 640), samples=28, ortho=N
     scene = bpy.context.scene
     data = bpy.data.cameras.get("cam_" + name) or bpy.data.cameras.new("cam_" + name)
     data.lens = lens
+    data.clip_end = 6000.0
     data.type = "ORTHO" if ortho else "PERSP"
     if ortho:
         data.ortho_scale = ortho
@@ -790,10 +799,10 @@ def main(save=True):
     bpy.context.scene.world = world
 
     files = [
-        render("top", (0, 0, 950), (0, 0, 0), ortho=1000, res=(900, 780)),
-        render("overview", (330, 330, 300), (-60, -60, 40), lens=22),
-        render("book", (120, 120, 110), (0, -60, 30), lens=30),
-        render("loop", (250, -40, 140), (60, -180, 60), lens=30),
+        render("top", (0, 0, 1050), (0, 0, 0), ortho=1180, res=(920, 760)),
+        render("overview", (-420, 330, 300), (0, -120, 40), lens=24),
+        render("book", (110, 90, 120), (0, -80, 30), lens=28),
+        render("loop", (320, 210, 160), (150, 95, 60), lens=28),
     ]
 
     for row in audit(paths):
